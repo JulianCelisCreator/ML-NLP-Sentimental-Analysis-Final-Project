@@ -114,7 +114,7 @@ class DQNTherapist:
         loss.backward()
         nn.utils.clip_grad_norm_(self.q.parameters(), 10.0)
         self.opt.step()
-        self.losses.append(float(loss))
+        self.losses.append(loss.item())
 
     def state_dict(self) -> dict:
         return {"q": self.q.state_dict(), "steps": self.steps, "use_ae": self.enc.use_ae}

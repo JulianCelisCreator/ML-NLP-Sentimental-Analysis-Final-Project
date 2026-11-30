@@ -1,0 +1,17 @@
+{
+ "seed": 42,
+ "episodes_p2": 2000,
+ "episodes_p3": 3000,
+ "episodes_p4": 1500,
+ "episodes_p5": 2000,
+ "block": 200,
+ "pool_every": 250,
+ "pool_prob": 0.5,
+ "eval_every": 250,
+ "eval_episodes": 60,
+ "use_ae": true,
+ "realism": true,
+ "linear": false,
+ "adapt_evaluator": true,
+ "run_name": ""
+}

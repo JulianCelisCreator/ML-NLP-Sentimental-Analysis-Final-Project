@@ -1,0 +1,215 @@
+"""MI-Arena interactive demo: a human plays the client; the trained therapist and evaluator agents respond.
+
+    poetry install --with demo
+    .venv/bin/python -m src.demo.app            # opens http://127.0.0.1:7860 (local only, no external API)
+
+Pipeline for every message the user types:
+    1. safety layer: crisis phrases stop the session and show help lines;
+    2. perception (W2/W6): roberta-base sentence vector + the Workshop 6 talk-type classifier, with the evaluator agent's
+       adapted head when a trained run is available;
+    3. dialogue state (the same 89-d layout the agents were trained on), compressed by the W4 autoencoder;
+    4. the therapist agent (DQN) picks an MI act; the environment's retrieval turns it into a real AnnoMI therapist
+       sentence whose preceding client turn is closest to what the user wrote.
+
+Research prototype for a university course: it is not therapy and must not be used with real clients.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import gradio as gr
+import numpy as np
+import torch
+from transformers import AutoConfig, AutoModel, AutoTokenizer
+
+from ..agents.baselines import HeuristicMITherapist
+from ..agents.rl_agents import DQNTherapist, StateEncoder
+from ..data.annomi import ACTS, ROOT, TALK_TYPES
+from ..data.cache import BASE, DEFAULT_EVALUATOR, TalkTypeClassifier, normalize
+from ..environment.corpus import N_ACTS, N_TALK, PCA_DIM, Corpus
+
+TRAINED_RUN = ROOT / "checkpoints" / "train" / "arena_s42"
+MAX_TURNS = 20
+CRISIS = re.compile(r"\b(suicid\w*|kill (my|him|her)self|end (my|it all)|take my (own )?life|self[- ]?harm|hurt myself|"
+                    r"cut myself|overdos\w*|don'?t want to (live|be alive)|matarme|suicidarme|quitarme la vida|"
+                    r"hacerme daño)\b", re.IGNORECASE)
+HELP = ("**This demo has stopped.** It looks like you may be going through something serious. This is a research "
+        "prototype, not a counsellor. Please talk to someone now:\n\n"
+        "- Colombia: **Línea 192, opción 4** (Ministerio de Salud) · Bogotá: **Línea 106** · Emergencies: **123**\n"
+        "- Elsewhere: your local emergency number or a crisis line.")
+DISCLAIMER = ("**MI-Arena demo — research prototype (Machine Learning 2026-III, Universidad Distrital).** You play a client "
+              "talking about a behaviour change (drinking, smoking, exercise…). The therapist's replies are real sentences "
+              "from the AnnoMI corpus chosen by a reinforcement-learning agent; it is **not therapy**. English only. "
+              "Nothing leaves this computer.")
+
+
+class DemoEngine:
+    def __init__(self):
+        torch.set_num_threads(4)
+        self.c = Corpus()
+        self.tok = AutoTokenizer.from_pretrained(BASE)
+        self.base = AutoModel.from_pretrained(BASE).eval()
+        ck = torch.load(DEFAULT_EVALUATOR, map_location="cpu", weights_only=False)
+        self.clf = TalkTypeClassifier(AutoModel.from_config(AutoConfig.from_pretrained(BASE)))
+        self.clf.load_state_dict(ck["state_dict"])
+        self.clf.eval()
+        self.head_w = torch.from_numpy(self.c.eval_head_w)
+        self.head_b = torch.from_numpy(self.c.eval_head_b)
+        ev_path = TRAINED_RUN / "evaluator_final.pt"
+        if ev_path.exists():   # the evaluator agent's adapted head
+            sd = torch.load(ev_path, map_location="cpu")["head"]
+            self.head_w, self.head_b = sd["weight"], sd["bias"]
+        enc = StateEncoder(True)
+        th_path = TRAINED_RUN / "therapist_final.pt"
+        if th_path.exists():
+            self.therapist = DQNTherapist(enc)
+            self.therapist.load_state_dict(torch.load(th_path, map_location="cpu"))
+            self.therapist.training = False
+            self.therapist_name = f"DQN agent ({TRAINED_RUN.name})"
+        else:
+            self.therapist = HeuristicMITherapist()
+            self.therapist_name = "heuristic MI baseline (no trained run found)"
+        self.t_rows = np.flatnonzero(self.c.utt.interlocutor.eq("therapist").to_numpy() & (self.c.act_id >= 0))
+        self.topics = ["any"] + sorted(set(self.c.topics_of("train")))
+
+    # -------------------------------------------------------------- perception
+    @torch.no_grad()
+    def perceive(self, text: str):
+        enc = self.tok([normalize(text)], truncation=True, max_length=128, return_tensors="pt")
+        h = self.base(**enc).last_hidden_state
+        m = enc["attention_mask"].unsqueeze(-1).float()
+        emb = ((h * m).sum(1) / m.sum(1)).numpy()
+        feats = self.clf.encoder(**enc).last_hidden_state[:, 0]
+        probs = torch.softmax(feats @ self.head_w.T + self.head_b, -1).numpy()[0]
+        pca = (self.c.pca.transform(emb) / np.sqrt(self.c.pca.explained_variance_[:1])).astype(np.float32)[0]
+        unit = emb[0] / np.linalg.norm(emb[0])
+        return probs, pca, unit
+
+    # -------------------------------------------------------------- dialogue state (same layout as corpus.raw_state)
+    def state(self, s: dict) -> np.ndarray:
+        zero = np.zeros(PCA_DIM, dtype=np.float32)
+        hist = s["act_counts"] / max(1.0, s["act_counts"].sum())
+        la = np.zeros(N_ACTS, dtype=np.float32)
+        if s["last_act"] is not None:
+            la[s["last_act"]] = 1
+        p = s["last_probs"] if s["last_probs"] is not None else np.zeros(N_TALK, dtype=np.float32)
+        tc = s["talk_counts"]
+        th = tc / max(1.0, tc.sum())
+        ratio = tc[2] / max(1.0, tc[2] + tc[0])
+        tail = np.array([ratio, s["turn"] / MAX_TURNS, float(s["last_c"] is None)], dtype=np.float32)
+        return np.concatenate([s["last_t"] if s["last_t"] is not None else zero,
+                               s["last_c"] if s["last_c"] is not None else zero, hist, la, p, th, tail]).astype(np.float32)
+
+    def choose_act(self, s: dict) -> int:
+        class _Env:   # the agent only reads the turn and horizon from the environment
+            turn = min(s["turn"], MAX_TURNS - 1)
+            last_perceived = s["last_probs"]
+            class cfg:
+                max_turns = MAX_TURNS
+        return int(self.therapist.act(self.state(s), _Env()))
+
+    def realise(self, act: int, topic: str, query_unit, used: set) -> int:
+        rows = self.t_rows[(self.c.act_id[self.t_rows] == act) & ~np.isin(self.t_rows, list(used))]
+        if topic != "any" and (self.c.topics[rows] == topic).sum() >= 3:
+            rows = rows[self.c.topics[rows] == topic]
+        if query_unit is None:
+            return int(np.random.default_rng().choice(rows))
+        return int(rows[np.argmax(self.c.prev_unit[rows] @ query_unit)])
+
+
+ENGINE: DemoEngine | None = None
+
+
+def new_state(topic: str) -> dict:
+    return {"topic": topic, "turn": 0, "act_counts": np.zeros(N_ACTS, dtype=np.float32),
+            "talk_counts": np.zeros(N_TALK, dtype=np.float32), "last_t": None, "last_c": None, "last_act": None,
+            "last_probs": None, "used": set(), "trace": [], "stopped": False}
+
+
+def therapist_turn(s: dict, query_unit=None) -> str:
+    e = ENGINE
+    act = e.choose_act(s)
+    row = e.realise(act, s["topic"], query_unit, s["used"])
+    s["used"].add(row)
+    s["act_counts"][act] += 1
+    s["last_act"], s["last_t"] = act, e.c.pca_emb[row]
+    s["acts"] = s.get("acts", []) + [ACTS[act]]
+    return f"**[{ACTS[act].replace('_', ' ')}]** {e.c.utt.text[row]}"
+
+
+def start(topic):
+    s = new_state(topic)
+    opening = therapist_turn(s)
+    return [{"role": "assistant", "content": opening}], s, panel(s), plot(s)
+
+
+def panel(s: dict) -> str:
+    if not s["trace"]:
+        return f"Therapist: {ENGINE.therapist_name}\n\nWrite your first reply as the client."
+    last = s["trace"][-1]
+    probs = " · ".join(f"{t} {p:.2f}" for t, p in zip(TALK_TYPES, last["probs"]))
+    tc = s["talk_counts"]
+    ratio = tc[2] / max(1e-6, tc[2] + tc[0])
+    acts = ", ".join(a.replace("_", " ") for a in s.get("acts", [])[-6:])
+    return (f"**Your last message:** {last['label']} talk ({probs})\n\n"
+            f"**Session change-talk ratio (perceived):** {ratio:.2f} after {s['turn']} turns\n\n"
+            f"**Therapist acts so far:** {acts}\n\nTherapist: {ENGINE.therapist_name}")
+
+
+def plot(s: dict):
+    import pandas as pd
+    rows = [{"turn": i + 1, "score": t["probs"][2] - t["probs"][0]} for i, t in enumerate(s["trace"])]
+    return pd.DataFrame(rows or [{"turn": 0, "score": 0.0}])
+
+
+def respond(message, history, s):
+    if not message.strip() or s is None or s["stopped"]:
+        return history, s, gr.update(), gr.update(), ""
+    history = history + [{"role": "user", "content": message}]
+    if CRISIS.search(message):
+        s["stopped"] = True
+        history.append({"role": "assistant", "content": HELP})
+        return history, s, panel(s) + "\n\n**Session stopped by the safety layer.**", plot(s), ""
+    probs, pca, unit = ENGINE.perceive(message)
+    label = TALK_TYPES[int(probs.argmax())]
+    s["trace"].append({"text": message, "probs": probs, "label": label})
+    s["talk_counts"] += probs
+    s["last_probs"], s["last_c"] = probs, pca
+    s["turn"] += 1
+    if s["turn"] >= MAX_TURNS:
+        history.append({"role": "assistant", "content": "Our time is up for today. Thank you for talking with me."})
+    else:
+        history.append({"role": "assistant", "content": therapist_turn(s, unit)})
+    return history, s, panel(s), plot(s), ""
+
+
+def build() -> gr.Blocks:
+    with gr.Blocks(title="MI-Arena demo") as demo:
+        gr.Markdown(DISCLAIMER)
+        state = gr.State(None)
+        with gr.Row():
+            with gr.Column(scale=3):
+                topic = gr.Dropdown(ENGINE.topics, value="smoking cessation" if "smoking cessation" in ENGINE.topics else "any",
+                                    label="Session topic")
+                begin = gr.Button("Start a new session", variant="primary")
+                chat = gr.Chatbot(height=480, label="Session")
+                box = gr.Textbox(placeholder="Type your reply as the client and press Enter", label="You (client)")
+            with gr.Column(scale=2):
+                info = gr.Markdown("Press **Start a new session**.")
+                score = gr.LinePlot(x="turn", y="score", y_lim=[-1, 1], title="Your talk, turn by turn: change (+1) vs sustain (−1)",
+                                    height=300)
+        begin.click(start, [topic], [chat, state, info, score])
+        box.submit(respond, [box, chat, state], [chat, state, info, score, box])
+    return demo
+
+
+def main() -> None:
+    global ENGINE
+    ENGINE = DemoEngine()
+    build().launch(server_name="127.0.0.1", share=False)
+
+
+if __name__ == "__main__":
+    main()

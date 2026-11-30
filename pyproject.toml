@@ -34,3 +34,17 @@ package-mode = false
 # On other machines install the matching build yourself, e.g.
 #     poetry run pip install torch --index-url https://download.pytorch.org/whl/cu128   (NVIDIA)
 #     poetry run pip install torch --index-url https://download.pytorch.org/whl/cpu     (CPU)
+
+[[tool.poetry.source]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+priority = "explicit"
+
+[tool.poetry.group.demo.dependencies]
+torch = {source = "pytorch-cpu"}
+
+[dependency-groups]
+demo = [
+    "torch (>=2.14.0,<3.0.0)",
+    "gradio (>=6.32.0,<7.0.0)"
+]
