@@ -8,6 +8,7 @@ Outputs in ``data/cache/``:
 * ``eval_probs.npy``      (n, 3) float32: talk-type probabilities (sustain, neutral, change) of the Workshop 6
                           evaluator for every utterance (meaningful for client rows).
 * ``eval_feats.npy``      (n, 768) float16: the evaluator's ``<s>`` features (input of its adaptive head).
+* ``eval_head.npz``       the evaluator's linear head (weight 3x768, bias 3): the adaptive head starts from it.
 
 The evaluator is the Workshop 6 selected model (roberta-base fully fine-tuned on AnnoMI client utterances,
 no context; test macro-F1 0.586 for this seed). Its checkpoint is a release asset of the W6 repository; by
@@ -97,6 +98,8 @@ def main(evaluator: Path) -> None:
         probs = torch.softmax(model.classifier(feats), -1)
         return probs.cpu().numpy(), feats.cpu().numpy()
 
+    np.savez(CACHE_DIR / "eval_head.npz", weight=model.classifier.weight.detach().cpu().numpy(),
+             bias=model.classifier.bias.detach().cpu().numpy())
     probs, feats = encode(texts, tok, evaluate, device)
     np.save(CACHE_DIR / "eval_probs.npy", probs.astype(np.float32))
     np.save(CACHE_DIR / "eval_feats.npy", feats.astype(np.float16))
