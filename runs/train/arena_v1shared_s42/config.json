@@ -13,5 +13,8 @@
  "realism": true,
  "linear": false,
  "adapt_evaluator": true,
- "run_name": ""
+ "run_name": "arena_v1shared_s42",
+ "split_clients": false,
+ "extra_features": false,
+ "note": "first full run: shared client, latent-only DQN, evaluator without anchoring/rehearsal"
 }

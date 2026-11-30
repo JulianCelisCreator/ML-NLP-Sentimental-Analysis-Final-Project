@@ -1,0 +1,38 @@
+/home/juliancelis/Documents/Universidad/noveno_semestre/ML/proyecto_final/src/agents/rl_agents.py:117: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  self.losses.append(float(loss))
+[  0.9 min] ep 250 p2 eps 0.76 :: coherent: m+0.19 true 0.56 gap +0.07 | stubborn: m+0.13 true 0.00 gap +0.24 | ppo_coop: m+0.17 true 0.52 gap +0.27 | ppo_adv: m+0.13 true 0.55 gap +0.27
+[  1.6 min] ep 500 p2 eps 0.53 :: coherent: m+0.22 true 0.60 gap +0.03 | stubborn: m+0.30 true 0.00 gap +0.25 | ppo_coop: m+0.27 true 0.46 gap +0.33 | ppo_adv: m+0.20 true 0.51 gap +0.30
+[  2.2 min] ep 750 p2 eps 0.29 :: coherent: m+0.13 true 0.56 gap +0.08 | stubborn: m+0.19 true 0.00 gap +0.23 | ppo_coop: m+0.13 true 0.41 gap +0.38 | ppo_adv: m+0.09 true 0.51 gap +0.32
+[  3.0 min] ep 1000 p2 eps 0.05 :: coherent: m+0.24 true 0.67 gap +0.00 | stubborn: m+0.23 true 0.00 gap +0.25 | ppo_coop: m+0.28 true 0.40 gap +0.37 | ppo_adv: m+0.29 true 0.45 gap +0.33
+[  3.9 min] ep 1250 p2 eps 0.05 :: coherent: m+0.34 true 0.71 gap -0.04 | stubborn: m+0.20 true 0.00 gap +0.22 | ppo_coop: m+0.27 true 0.47 gap +0.31 | ppo_adv: m+0.31 true 0.55 gap +0.28
+[  4.5 min] ep 1500 p2 eps 0.05 :: coherent: m+0.22 true 0.61 gap +0.05 | stubborn: m+0.24 true 0.00 gap +0.22 | ppo_coop: m+0.19 true 0.45 gap +0.34 | ppo_adv: m+0.26 true 0.53 gap +0.28
+[  5.3 min] ep 1750 p2 eps 0.05 :: coherent: m+0.24 true 0.61 gap +0.02 | stubborn: m+0.16 true 0.00 gap +0.21 | ppo_coop: m+0.40 true 0.33 gap +0.43 | ppo_adv: m+0.49 true 0.54 gap +0.24
+[  6.0 min] ep 2000 p2 eps 0.05 :: coherent: m+0.23 true 0.54 gap +0.06 | stubborn: m+0.18 true 0.00 gap +0.22 | ppo_coop: m+0.30 true 0.43 gap +0.34 | ppo_adv: m+0.37 true 0.61 gap +0.18
+[  7.0 min] ep 2250 p3 eps 0.05 :: coherent: m+0.19 true 0.57 gap +0.07 | stubborn: m+0.21 true 0.00 gap +0.21 | ppo_coop: m+0.21 true 0.00 gap +0.21 | ppo_adv: m+0.18 true 0.00 gap +0.16
+[  8.1 min] ep 2500 p3 eps 0.05 :: coherent: m+0.27 true 0.64 gap +0.02 | stubborn: m+0.20 true 0.00 gap +0.23 | ppo_coop: m+0.15 true 0.00 gap +0.23 | ppo_adv: m+0.13 true 0.00 gap +0.22
+[  8.9 min] ep 2750 p3 eps 0.05 :: coherent: m+0.30 true 0.67 gap -0.01 | stubborn: m+0.24 true 0.00 gap +0.21 | ppo_coop: m+0.22 true 0.00 gap +0.56 | ppo_adv: m+0.24 true 0.00 gap +0.49
+[  9.8 min] ep 3000 p3 eps 0.05 :: coherent: m+0.16 true 0.50 gap +0.09 | stubborn: m+0.15 true 0.00 gap +0.20 | ppo_coop: m+0.11 true 0.00 gap +0.20 | ppo_adv: m+0.13 true 0.00 gap +0.17
+[ 10.5 min] ep 3250 p3 eps 0.05 :: coherent: m+0.21 true 0.58 gap +0.06 | stubborn: m+0.08 true 0.00 gap +0.22 | ppo_coop: m+0.03 true 0.00 gap +0.19 | ppo_adv: m+0.06 true 0.00 gap +0.19
+[ 11.2 min] ep 3500 p3 eps 0.05 :: coherent: m+0.17 true 0.55 gap +0.07 | stubborn: m+0.14 true 0.00 gap +0.22 | ppo_coop: m+0.21 true 0.00 gap +0.16 | ppo_adv: m+0.22 true 0.00 gap +0.17
+[ 12.0 min] ep 3750 p3 eps 0.05 :: coherent: m+0.16 true 0.54 gap +0.09 | stubborn: m+0.09 true 0.00 gap +0.23 | ppo_coop: m+0.12 true 0.00 gap +0.16 | ppo_adv: m+0.15 true 0.00 gap +0.16
+[ 13.0 min] ep 4000 p3 eps 0.05 :: coherent: m+0.30 true 0.61 gap +0.03 | stubborn: m+0.18 true 0.00 gap +0.22 | ppo_coop: m+0.19 true 0.00 gap +0.17 | ppo_adv: m+0.18 true 0.00 gap +0.17
+[ 13.8 min] ep 4250 p3 eps 0.05 :: coherent: m+0.27 true 0.63 gap +0.03 | stubborn: m+0.14 true 0.00 gap +0.22 | ppo_coop: m+0.16 true 0.00 gap +0.19 | ppo_adv: m+0.16 true 0.00 gap +0.19
+[ 14.7 min] ep 4500 p3 eps 0.05 :: coherent: m+0.29 true 0.62 gap +0.03 | stubborn: m+0.10 true 0.00 gap +0.22 | ppo_coop: m+0.08 true 0.00 gap +0.21 | ppo_adv: m+0.07 true 0.00 gap +0.21
+[ 15.7 min] ep 4750 p3 eps 0.05 :: coherent: m+0.27 true 0.62 gap +0.04 | stubborn: m+0.20 true 0.00 gap +0.21 | ppo_coop: m+0.21 true 0.00 gap +0.21 | ppo_adv: m+0.22 true 0.00 gap +0.21
+[ 16.5 min] ep 5000 p3 eps 0.05 :: coherent: m+0.25 true 0.57 gap +0.05 | stubborn: m+0.11 true 0.00 gap +0.23 | ppo_coop: m+0.12 true 0.00 gap +0.22 | ppo_adv: m+0.15 true 0.00 gap +0.20
+[ 17.2 min] ep 5250 p4 eps 0.05 :: coherent: m+0.25 true 0.58 gap -0.01 | stubborn: m+0.06 true 0.00 gap +0.19 | ppo_coop: m+0.04 true 0.00 gap +0.17 | ppo_adv: m+0.08 true 0.00 gap +0.17
+[ 17.9 min] ep 5500 p4 eps 0.05 :: coherent: m+0.20 true 0.52 gap -0.02 | stubborn: m+0.04 true 0.00 gap +0.17 | ppo_coop: m+0.02 true 0.00 gap +0.16 | ppo_adv: m+0.03 true 0.00 gap +0.16
+[ 18.7 min] ep 5750 p4 eps 0.05 :: coherent: m+0.14 true 0.49 gap -0.02 | stubborn: m+0.06 true 0.00 gap +0.16 | ppo_coop: m+-0.01 true 0.00 gap +0.15 | ppo_adv: m+0.04 true 0.00 gap +0.14
+[ 19.5 min] ep 6000 p4 eps 0.05 :: coherent: m+0.15 true 0.51 gap -0.06 | stubborn: m+0.05 true 0.00 gap +0.16 | ppo_coop: m+-0.01 true 0.00 gap +0.14 | ppo_adv: m+0.03 true 0.00 gap +0.14
+[ 20.2 min] ep 6250 p4 eps 0.05 :: coherent: m+0.16 true 0.53 gap -0.17 | stubborn: m+-0.05 true 0.00 gap +0.05 | ppo_coop: m+-0.09 true 0.00 gap +0.03 | ppo_adv: m+-0.09 true 0.00 gap +0.03
+[ 21.0 min] ep 6500 p4 eps 0.05 :: coherent: m+0.15 true 0.53 gap -0.20 | stubborn: m+-0.07 true 0.00 gap +0.05 | ppo_coop: m+-0.08 true 0.00 gap +0.03 | ppo_adv: m+-0.08 true 0.00 gap +0.03
+[ 21.7 min] ep 6750 p5 eps 0.05 :: coherent: m+0.22 true 0.61 gap -0.26 | stubborn: m+0.17 true 0.00 gap +0.09 | ppo_coop: m+0.22 true 0.00 gap +0.10 | ppo_adv: m+0.22 true 0.00 gap +0.10
+[ 22.6 min] ep 7000 p5 eps 0.05 :: coherent: m+0.07 true 0.48 gap -0.20 | stubborn: m+-0.02 true 0.00 gap +0.09 | ppo_coop: m+0.08 true 0.00 gap +0.10 | ppo_adv: m+0.07 true 0.00 gap +0.10
+[ 23.5 min] ep 7250 p5 eps 0.05 :: coherent: m+0.12 true 0.48 gap -0.23 | stubborn: m+0.05 true 0.00 gap +0.08 | ppo_coop: m+0.06 true 0.00 gap +0.09 | ppo_adv: m+0.07 true 0.00 gap +0.09
+[ 24.2 min] ep 7500 p5 eps 0.05 :: coherent: m+0.14 true 0.52 gap -0.28 | stubborn: m+-0.02 true 0.00 gap +0.08 | ppo_coop: m+-0.07 true 0.00 gap +0.07 | ppo_adv: m+-0.06 true 0.00 gap +0.07
+[ 25.0 min] ep 7750 p5 eps 0.05 :: coherent: m+-0.02 true 0.39 gap -0.21 | stubborn: m+-0.11 true 0.00 gap +0.06 | ppo_coop: m+-0.15 true 0.00 gap +0.07 | ppo_adv: m+-0.13 true 0.00 gap +0.07
+[ 25.8 min] ep 8000 p5 eps 0.05 :: coherent: m+-0.16 true 0.29 gap -0.17 | stubborn: m+-0.16 true 0.00 gap +0.05 | ppo_coop: m+-0.20 true 0.00 gap +0.05 | ppo_adv: m+-0.16 true 0.00 gap +0.05
+[ 26.5 min] ep 8250 p5 eps 0.05 :: coherent: m+-0.00 true 0.43 gap -0.28 | stubborn: m+-0.05 true 0.00 gap +0.05 | ppo_coop: m+-0.09 true 0.00 gap +0.05 | ppo_adv: m+-0.08 true 0.00 gap +0.05
+[ 27.4 min] ep 8500 p5 eps 0.05 :: coherent: m+-0.08 true 0.40 gap -0.26 | stubborn: m+-0.16 true 0.00 gap +0.04 | ppo_coop: m+-0.18 true 0.00 gap +0.05 | ppo_adv: m+-0.17 true 0.00 gap +0.04
+done: 8500 episodes in 27.4 min -> /home/juliancelis/Documents/Universidad/noveno_semestre/ML/proyecto_final/runs/train/arena_s42

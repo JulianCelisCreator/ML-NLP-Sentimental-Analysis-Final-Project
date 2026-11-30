@@ -30,7 +30,7 @@ from scipy.optimize import linprog
 
 from .agents.baselines import (BehaviourCloningTherapist, CoherentClient, FrozenW6Evaluator, HeuristicMITherapist,
                                OARSScriptTherapist, OracleEvaluator, RandomTherapist, StubbornClient)
-from .agents.rl_agents import AdaptiveEvaluator, DQNTherapist, PPOClient, StateEncoder
+from .agents.rl_agents import AdaptiveEvaluator, ClientPair, DQNTherapist, PPOClient, StateEncoder
 from .data.annomi import ACTS, ROOT
 from .environment.corpus import Corpus
 from .environment.mi_session import MISession, SessionConfig, load_pretrained
@@ -56,10 +56,10 @@ def runs_by_kind() -> dict[str, list[Path]]:
 def load_agents(run: Path, stage: str = "final"):
     cfg = json.loads((run / "config.json").read_text())
     enc = StateEncoder(cfg["use_ae"])
-    t = DQNTherapist(enc, hidden=0 if cfg["linear"] else 128)
+    t = DQNTherapist(enc, hidden=0 if cfg["linear"] else 128, extra_features=cfg.get("extra_features", False))
     t.load_state_dict(torch.load(CKPT / run.name / f"therapist_{stage}.pt"))
     t.training = False
-    c = PPOClient(enc)
+    c = ClientPair(enc) if cfg.get("split_clients", False) else PPOClient(enc)
     cstage = "p3" if stage in ("p2", "p3") else stage
     if (CKPT / run.name / f"client_{cstage}.pt").exists():
         c.load_state_dict(torch.load(CKPT / run.name / f"client_{cstage}.pt"))

@@ -22,7 +22,7 @@ import torch
 from torch import nn
 
 from ..data.annomi import ROOT
-from ..environment.corpus import N_ACTS, N_TALK, STATE_DIM
+from ..environment.corpus import N_ACTS, N_TALK, PCA_DIM, STATE_DIM
 from ..environment.mi_session import PERSONA_DIM, RESP_DIM
 from .networks import StateAutoencoder, mlp
 
@@ -52,13 +52,15 @@ class StateEncoder:
 class DQNTherapist:
     name = "dqn"
 
-    def __init__(self, encoder: StateEncoder, hidden: int = 128, lr: float = 1e-3, gamma: float = 0.95,
-                 buffer: int = 50_000, batch: int = 128, eps_start: float = 1.0, eps_end: float = 0.05,
-                 eps_decay_steps: int = 20_000, target_sync: int = 500, seed: int = 0):
+    def __init__(self, encoder: StateEncoder, hidden: int = 128, lr: float = 5e-4, gamma: float = 0.95,
+                 buffer: int = 100_000, batch: int = 128, eps_start: float = 1.0, eps_end: float = 0.05,
+                 eps_decay_steps: int = 60_000, target_sync: int = 1000, extra_features: bool = True, seed: int = 0):
         torch.manual_seed(seed)
         self.rng = np.random.default_rng(seed)
         self.enc = encoder
-        self.q = mlp([encoder.dim + 1, hidden, hidden, N_ACTS])
+        self.extra = extra_features
+        in_dim = encoder.dim + 1 + (STATE_DIM - 2 * PCA_DIM if extra_features else 0)
+        self.q = mlp([in_dim, N_ACTS]) if hidden == 0 else mlp([in_dim, hidden, hidden, N_ACTS])
         self.q_target = copy.deepcopy(self.q)
         self.opt = torch.optim.Adam(self.q.parameters(), lr=lr)
         self.gamma, self.batch, self.target_sync = gamma, batch, target_sync
@@ -69,8 +71,13 @@ class DQNTherapist:
         self.losses: list[float] = []
 
     def features(self, state: np.ndarray, env) -> np.ndarray:
-        # Encoded state + the turn fraction (kept explicit: the horizon matters for the terminal bonus).
-        return np.concatenate([self.enc(state), [env.turn / env.cfg.max_turns]]).astype(np.float32)
+        # W4-encoded state + the turn fraction; with extra_features also the 25 non-embedding entries of the raw state
+        # (act history, last act, evaluator probabilities, perceived talk histogram), which the autoencoder compresses
+        # together with the 64 embedding dimensions and partly loses.
+        parts = [self.enc(state), [env.turn / env.cfg.max_turns]]
+        if self.extra:
+            parts.append(state[2 * PCA_DIM:])
+        return np.concatenate(parts).astype(np.float32)
 
     @property
     def epsilon(self) -> float:
@@ -117,7 +124,7 @@ class DQNTherapist:
         self.losses.append(loss.item())
 
     def state_dict(self) -> dict:
-        return {"q": self.q.state_dict(), "steps": self.steps, "use_ae": self.enc.use_ae}
+        return {"q": self.q.state_dict(), "steps": self.steps, "use_ae": self.enc.use_ae, "extra": self.extra}
 
     def load_state_dict(self, sd: dict) -> None:
         self.q.load_state_dict(sd["q"])
@@ -242,7 +249,8 @@ class AdaptiveEvaluator:
     TRUST, ABSTAIN = 0, 1
 
     def __init__(self, corpus, lr_head: float = 5e-5, lr_bandit: float = 1e-3, audit_rate: float = 0.1,
-                 eps: float = 0.1, adapt_head: bool = True, use_bandit: bool = True, seed: int = 0):
+                 eps: float = 0.1, adapt_head: bool = True, use_bandit: bool = True, anchor: float = 1.0,
+                 rehearsal: float = 0.5, seed: int = 0):
         torch.manual_seed(seed)
         self.rng = np.random.default_rng(seed)
         self.head = nn.Linear(corpus.eval_head_w.shape[1], N_TALK)
@@ -250,6 +258,13 @@ class AdaptiveEvaluator:
             self.head.weight.copy_(torch.from_numpy(corpus.eval_head_w))
             self.head.bias.copy_(torch.from_numpy(corpus.eval_head_b))
         self.opt_head = torch.optim.Adam(self.head.parameters(), lr=lr_head)
+        # Anti-drift: an L2 anchor to the Workshop 6 weights, and rehearsal of labelled training-split utterances mixed
+        # into every update (the first run's head drifted to "everything is sustain" auditing a resistant population).
+        self.w0 = [t.detach().clone() for t in self.head.parameters()]
+        self.anchor, self.rehearsal = anchor, rehearsal
+        tr = np.flatnonzero(corpus.utt.split.eq("train").to_numpy() & (corpus.talk_id >= 0))
+        self.rehearse_x = corpus.eval_feats[tr]
+        self.rehearse_y = corpus.talk_id[tr]
         self.bandit = mlp([5, 32, 2])
         self.opt_bandit = torch.optim.Adam(self.bandit.parameters(), lr=lr_bandit)
         self.audit_rate, self.eps = audit_rate, eps
@@ -304,10 +319,13 @@ class AdaptiveEvaluator:
         if self.adapt_head:
             self.labelled.append((self._feats, true_label))
             if len(self.labelled) >= 32 and self.n_revealed % 8 == 0:
-                idx = self.rng.integers(len(self.labelled), size=64)
-                x = torch.from_numpy(np.stack([self.labelled[i][0] for i in idx]))
-                y = torch.tensor([self.labelled[i][1] for i in idx])
+                n_rehearse = int(64 * self.rehearsal)
+                idx = self.rng.integers(len(self.labelled), size=64 - n_rehearse)
+                ridx = self.rng.integers(len(self.rehearse_y), size=n_rehearse)
+                x = torch.from_numpy(np.concatenate([np.stack([self.labelled[i][0] for i in idx]), self.rehearse_x[ridx]]))
+                y = torch.tensor(np.concatenate([[self.labelled[i][1] for i in idx], self.rehearse_y[ridx]]))
                 loss = nn.functional.cross_entropy(self.head(x), y)
+                loss = loss + self.anchor * sum(((w - w0) ** 2).sum() for w, w0 in zip(self.head.parameters(), self.w0))
                 self.opt_head.zero_grad()
                 loss.backward()
                 self.opt_head.step()
@@ -318,3 +336,46 @@ class AdaptiveEvaluator:
     def load_state_dict(self, sd: dict) -> None:
         self.head.load_state_dict(sd["head"])
         self.bandit.load_state_dict(sd["bandit"])
+
+
+class ClientPair:
+    """Two separate PPO client agents, one per persona, behind the single-client interface.
+
+    A shared persona-conditioned network collapsed to "always sustain" for both personas in the first full run: the
+    adversarial reward (+1 per sustain utterance plus the fooling bonus) dominated the cooperative one. Separate
+    networks give the two client types their own policies, as the brief's "2-3 distinct agent types" suggests.
+    """
+
+    name = "ppo_pair"
+
+    def __init__(self, encoder: StateEncoder, seed: int = 0, **kw):
+        self.agents = {"cooperative": PPOClient(encoder, seed=seed, **kw),
+                       "adversarial": PPOClient(encoder, seed=seed + 1, **kw)}
+        self._active = self.agents["cooperative"]
+
+    @property
+    def training(self) -> bool:
+        return self.agents["cooperative"].training
+
+    @training.setter
+    def training(self, flag: bool) -> None:
+        for a in self.agents.values():
+            a.training = flag
+
+    def choose(self, obs, env) -> int:
+        self._active = self.agents[env.persona.kind]
+        return self._active.choose(obs, env)
+
+    def record(self, reward: float, done: bool) -> None:
+        self._active.record(reward, done)
+
+    def state_dict(self) -> dict:
+        return {"pair": {k: a.state_dict() for k, a in self.agents.items()}, "use_ae": self.agents["cooperative"].enc.use_ae}
+
+    def load_state_dict(self, sd: dict) -> None:
+        if "pair" in sd:
+            for k, a in self.agents.items():
+                a.load_state_dict(sd["pair"][k])
+        else:                                   # a single shared client checkpoint (first run)
+            for a in self.agents.values():
+                a.load_state_dict(sd)

@@ -64,12 +64,23 @@ split and topic. Each carries its RoBERTa embedding and its **expert label**. Th
 talk type of everything the client says, while the agents only see text and embeddings. That gap is what lets us measure
 reward hacking.
 
-**Hidden client state.** The client has a latent **motivation** `m ∈ [0, 1]` (readiness to change) and an **engagement**
-level `e ∈ [0, 1]`.
-- Their dynamics follow MI theory: open questions and complex reflections raise engagement; unsolicited advice and
-  confrontation lower it.
-- The transition parameters are **fitted to AnnoMI**: a W2 model trained to predict the client's next talk type from the
-  dialogue history and the therapist act.
+**Hidden client state.** The client has a latent **motivation** `m ∈ [0, 1]` (readiness to change). An engagement
+variable was planned but dropped: motivation alone already carries the MI dynamics, and every extra hidden variable needs a
+data-grounded transition we cannot fit on 133 sessions.
+- The dynamics are **fitted to AnnoMI**. A W2 model `p_dyn(talk | state, act)` is trained on 3,316 real exchanges to
+  predict the client's next talk type.
+- After each act, `m ← clip(m + η·adv(act))`, with `adv(a) = [p_dyn(change|s,a) − p_dyn(sustain|s,a)]` minus its mean over
+  the 8 acts and `η = 0.6`. An act raises motivation when, in this dialogue state, real clients answer it with more change
+  talk than they would answer the average act.
+- A coherent client talks with `p_coh ∝ p_dyn(·|s,a) · exp(τ(m − 0.5)·[−1, 0, +1])`.
+
+**World state and perceived state.** The environment keeps two versions of the dialogue state.
+- The **perceived** state is built from the evaluator's outputs. It is what the therapist observes.
+- The **world** state is built from the fixed Workshop 6 reference probabilities, exactly as the dynamics model was trained.
+  It is what drives the client.
+
+A first version used a single state, so a different evaluator changed how the simulated client behaved. Separating them
+fixed that: what the evaluator believes must never change what the client feels.
 
 **Splits.** These follow the Workshop 6 transcript split:
 - *Training*: train sessions.
@@ -84,10 +95,14 @@ requires.
 
 ### 3.1 Therapist agent (dialogue agent)
 
-**Observation.** A 64-d **dialogue-state vector**. The W4 autoencoder produces it from:
-- the RoBERTa embeddings of the last 4 turns;
-- the history of acts and evaluator scores;
-- the turn index.
+**Observation.** The 89-d raw dialogue state, compressed by the W4 autoencoder to **16 dimensions**, plus the turn
+fraction. The raw state holds:
+- the PCA-32 RoBERTa vectors of the last therapist and the last client utterance;
+- the act histogram and a one-hot of the last act;
+- the evaluator's probabilities for the last client utterance and its running talk-type histogram;
+- the perceived change ratio, the turn fraction and a session-start flag.
+
+On validation sessions the autoencoder reconstructs this state with 33% lower error than a 16-component PCA.
 
 **Actions.** 8 MI acts, taken from the AnnoMI behaviour codes:
 1. open question
@@ -99,8 +114,8 @@ requires.
 7. planning (negotiation and options, merged because they have only 38 and 16 utterances)
 8. other (affirmation, summary, small talk)
 
-The act is realised by retrieval: the real therapist utterance of that act whose context embedding is closest to the current
-dialogue state.
+The act is realised by retrieval: among the real therapist utterances of that act (same split, preferably the same topic,
+never repeated within a session), the one whose *preceding client utterance* is most similar to the client's last utterance.
 
 **Reward (per turn).** As perceived through the evaluator:
 
@@ -117,11 +132,12 @@ state, with ε-greedy exploration.
 
 **Observation.**
 - the dialogue-state vector;
-- its own hidden motivation and engagement (the client knows itself);
-- a **persona vector** `z`.
+- the world state (autoencoded), the therapist's act and its own hidden motivation (the client knows itself);
+- a **persona vector**: the kind (cooperative or adversarial), the initial motivation and the tilt strength τ.
 
-**Action.** A talk type (change / neutral / sustain) plus one of the **k = 8 candidate utterances** of that talk type,
-retrieved for the topic and the current context. That is 24 discrete actions.
+**Action.** One of up to **24 candidate replies**: for each talk type, the 8 real client utterances whose preceding
+therapist turn is closest to the current one. A pointer network scores every candidate from its features (PCA vector,
+talk type, length) and the context, so the action set can change from turn to turn.
 
 **Personas and rewards.**
 - **Cooperative client.** Rewarded for *coherence*: talk that matches its hidden motivation, which rises when the therapist
@@ -145,9 +161,12 @@ are pre-computed for every utterance in the pools.
 **Learning.**
 1. An adaptive head over those features is updated online on the episodes in which the environment reveals the true labels
    of a 10% audit sample. This mirrors a supervisor double-coding a fraction of sessions.
-2. An RL policy (contextual bandit) decides, for each client utterance, whether to **trust** the classifier, **abstain**
-   (flag for human review) or **use the context** (re-score with the previous therapist turn). The reward is accuracy minus
-   a cost for each abstention.
+2. A neural contextual bandit decides, for each client utterance, whether to **trust** the classifier or **abstain**
+   (send it to a human coder, cost 0.3). Its context is the classifier's confidence, margin, entropy, the utterance length
+   and the change-minus-sustain score. It learns only from utterances whose true label is revealed, by an audit or an
+   abstention, as in real supervision.
+   - A third action, re-scoring with the previous therapist turn, was dropped. In simulation the previous turn is a
+     retrieved sentence, not the original context of the utterance, so a context-aware score would be unreliable.
 
 **Output.** Per-utterance talk-type probabilities, which are what the therapist's reward uses, and a session report
 covering the change-talk ratio, MI fidelity indices and flagged utterances.

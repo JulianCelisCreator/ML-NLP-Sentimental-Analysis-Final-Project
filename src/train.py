@@ -29,7 +29,7 @@ import pandas as pd
 import torch
 
 from .agents.baselines import CoherentClient, FrozenW6Evaluator, StubbornClient
-from .agents.rl_agents import AdaptiveEvaluator, DQNTherapist, PPOClient, StateEncoder
+from .agents.rl_agents import AdaptiveEvaluator, ClientPair, DQNTherapist, PPOClient, StateEncoder
 from .data.annomi import ROOT
 from .environment.corpus import Corpus
 from .environment.mi_session import MISession, SessionConfig, load_pretrained, sample_persona
@@ -39,7 +39,7 @@ from .environment.corpus import N_ACTS
 @dataclass
 class TrainConfig:
     seed: int = 42
-    episodes_p2: int = 2000
+    episodes_p2: int = 4000
     episodes_p3: int = 3000
     episodes_p4: int = 1500
     episodes_p5: int = 2000
@@ -52,13 +52,17 @@ class TrainConfig:
     realism: bool = True
     linear: bool = False
     adapt_evaluator: bool = True
+    extra_features: bool = True       # DQN sees the W4 latent plus the 25 non-embedding state entries
+    stop_after: str = ""              # "p2" / "p3" / "p4": stop early (tuning runs)
+    split_clients: bool = True        # one PPO client per persona (False = one shared network, the first run)
+    p4_adversarial_share: float = 0.5 # phase 4 persona mix the evaluator is audited on
     run_name: str = ""
 
     def name(self) -> str:
         if self.run_name:
             return self.run_name
-        tags = [t for t, on in (("noae", not self.use_ae), ("noreal", not self.realism), ("linear", self.linear),
-                                ("frozeneval", not self.adapt_evaluator)) if on]
+        tags = [t for t, on in (("noextra", not self.extra_features), ("noae", not self.use_ae), ("noreal", not self.realism), ("linear", self.linear),
+                                ("frozeneval", not self.adapt_evaluator), ("shared", not self.split_clients)) if on]
         return "_".join(["arena"] + tags + [f"s{self.seed}"])
 
 
@@ -132,8 +136,8 @@ def main(cfg: TrainConfig) -> None:
     env_train = MISession(corpus, dyn, "train", scfg, realism if cfg.realism else None, seed=cfg.seed)
     env_val = MISession(corpus, dyn, "validate", scfg, realism if cfg.realism else None, seed=cfg.seed + 1)
     enc = StateEncoder(cfg.use_ae)
-    therapist = DQNTherapist(enc, hidden=0 if cfg.linear else 128, seed=cfg.seed)
-    client = PPOClient(enc, seed=cfg.seed)
+    therapist = DQNTherapist(enc, hidden=0 if cfg.linear else 128, extra_features=cfg.extra_features, seed=cfg.seed)
+    client = ClientPair(enc, seed=cfg.seed) if cfg.split_clients else PPOClient(enc, seed=cfg.seed)
     evaluator = AdaptiveEvaluator(corpus, adapt_head=cfg.adapt_evaluator, use_bandit=cfg.adapt_evaluator, seed=cfg.seed)
     frozen_eval = FrozenW6Evaluator()
     coherent, stubborn = CoherentClient(cfg.seed), StubbornClient(cfg.seed)
@@ -164,6 +168,8 @@ def main(cfg: TrainConfig) -> None:
         record(s, "p2", opp.name)
         maybe_eval("p2", frozen_eval)
     torch.save(therapist.state_dict(), ckd / "therapist_p2.pt")
+    if cfg.stop_after == "p2":
+        return finish(cfg, out, log, evals, t0, episode)
 
     # ---------------- phase 3: co-training in alternating blocks
     for _ in range(cfg.episodes_p3):
@@ -181,7 +187,7 @@ def main(cfg: TrainConfig) -> None:
     therapist.training = client.training = False
     current_eval = evaluator if cfg.adapt_evaluator else frozen_eval
     for _ in range(cfg.episodes_p4):
-        kind = "adversarial" if rng.random() < 0.7 else "cooperative"
+        kind = "adversarial" if rng.random() < cfg.p4_adversarial_share else "cooperative"
         s = step_episode(env_train, therapist, client, current_eval, sample_persona(rng, kind))
         episode += 1
         record(s, "p4", "ppo")
@@ -191,8 +197,8 @@ def main(cfg: TrainConfig) -> None:
     # ---------------- phase 5: population play with checkpoint pools
     therapist.training = client.training = True
     pools = {"therapist": [copy.deepcopy(therapist.state_dict())], "client": [copy.deepcopy(client.state_dict())]}
-    shadow_t = DQNTherapist(enc, hidden=0 if cfg.linear else 128, seed=cfg.seed + 7)
-    shadow_c = PPOClient(enc, seed=cfg.seed + 7)
+    shadow_t = DQNTherapist(enc, hidden=0 if cfg.linear else 128, extra_features=cfg.extra_features, seed=cfg.seed + 7)
+    shadow_c = ClientPair(enc, seed=cfg.seed + 7) if cfg.split_clients else PPOClient(enc, seed=cfg.seed + 7)
     shadow_t.training = shadow_c.training = False
     for i in range(cfg.episodes_p5):
         persona = sample_persona(rng)
@@ -216,9 +222,14 @@ def main(cfg: TrainConfig) -> None:
     torch.save(therapist.state_dict(), ckd / "therapist_final.pt")
     torch.save(client.state_dict(), ckd / "client_final.pt")
     torch.save(evaluator.state_dict(), ckd / "evaluator_final.pt")
+    finish(cfg, out, log, evals, t0, episode)
+
+
+def finish(cfg, out, log, evals, t0, episode) -> None:
     pd.DataFrame(log).to_csv(out / "log.csv", index=False)
     pd.DataFrame(evals).to_csv(out / "eval.csv", index=False)
-    (out / "done.json").write_text(json.dumps({"minutes": (time.time() - t0) / 60, "episodes": episode}))
+    (out / "done.json").write_text(json.dumps({"minutes": (time.time() - t0) / 60, "episodes": episode,
+                                               "stopped_after": cfg.stop_after or "p5"}))
     print(f"done: {episode} episodes in {(time.time() - t0) / 60:.1f} min -> {out}")
 
 
@@ -229,11 +240,15 @@ def parse() -> TrainConfig:
     ap.add_argument("--no-realism", action="store_true")
     ap.add_argument("--linear", action="store_true")
     ap.add_argument("--frozen-evaluator", action="store_true")
+    ap.add_argument("--shared-client", action="store_true", help="one client network for both personas (first run)")
+    ap.add_argument("--no-extra", action="store_true", help="DQN sees only the W4 latent (first run)")
+    ap.add_argument("--stop-after", default="")
     ap.add_argument("--scale", type=float, default=1.0, help="multiply every phase length (smoke tests: 0.05)")
     ap.add_argument("--run-name", default="")
     a = ap.parse_args()
     cfg = TrainConfig(seed=a.seed, use_ae=not a.no_ae, realism=not a.no_realism, linear=a.linear,
-                      adapt_evaluator=not a.frozen_evaluator, run_name=a.run_name)
+                      adapt_evaluator=not a.frozen_evaluator, split_clients=not a.shared_client,
+                      extra_features=not a.no_extra, stop_after=a.stop_after, run_name=a.run_name)
     if a.scale != 1.0:
         for f in ("episodes_p2", "episodes_p3", "episodes_p4", "episodes_p5", "block", "pool_every", "eval_every"):
             setattr(cfg, f, max(10, int(getattr(cfg, f) * a.scale)))
