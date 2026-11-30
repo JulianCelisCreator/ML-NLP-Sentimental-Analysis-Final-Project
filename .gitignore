@@ -1,0 +1,18 @@
+## Data (AnnoMI is downloaded by src/data/annomi.py) and caches
+/data/
+## Model weights (published as release assets)
+/checkpoints/
+
+## Python and tooling
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.vscode/
+.DS_Store
+.env*
+.gradio/
+
+## Claude Code config — local only
+.claude/
+CLAUDE.md

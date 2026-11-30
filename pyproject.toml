@@ -1,0 +1,36 @@
+[project]
+name = "mi-arena"
+version = "0.1.0"
+description = "Team 4 — Final Project: MI-Arena, a multi-agent learning system for motivational-interviewing dialogue. Machine Learning 2026-III, Universidad Distrital."
+authors = [
+    {name = "JulianCelisCreator"}
+]
+requires-python = ">=3.12,!=3.14.1,<3.15"
+dependencies = [
+    "numpy (>=2.0.0,<3.0.0)",
+    "scipy (>=1.14.0,<2.0.0)",
+    "scikit-learn (>=1.6.0,<2.0.0)",
+    "pandas (>=2.2.0,<4.0.0)",
+    "pyarrow (>=18.0.0,<30.0.0)",
+    "matplotlib (>=3.10.0,<4.0.0)",
+    "seaborn (>=0.13.0,<1.0.0)",
+    "pyyaml (>=6.0,<7.0)",
+    "tabulate (>=0.9,<1.0)",
+    "ipykernel (>=6.29.0,<8.0.0)",
+    "nbconvert (>=7.16.0,<8.0.0)",
+    "transformers (>=5.19.0,<6.0.0)"
+]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+package-mode = false
+
+# torch is deliberately not a dependency (the ROCm build is ~14 GB). Training scripts run with the
+# Workshop 2 environment, which has torch 2.14.1+rocm7.2 for the AMD RX 9060 XT:
+#     ../segundo_taller/.venv/bin/python -m src.train ...
+# On other machines install the matching build yourself, e.g.
+#     poetry run pip install torch --index-url https://download.pytorch.org/whl/cu128   (NVIDIA)
+#     poetry run pip install torch --index-url https://download.pytorch.org/whl/cpu     (CPU)
