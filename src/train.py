@@ -46,7 +46,8 @@ class TrainConfig:
     block: int = 200                  # phase 3 alternation block (episodes)
     pool_every: int = 250             # phase 5 snapshot period
     pool_prob: float = 0.5            # phase 5: chance of facing a past checkpoint
-    eval_every: int = 250
+    eval_every: int = 500
+    threads: int = 4
     eval_episodes: int = 60
     use_ae: bool = True
     realism: bool = True
@@ -121,7 +122,7 @@ def evaluate(env, therapist, rl_client, evaluator, n: int, seed: int) -> list[di
 
 
 def main(cfg: TrainConfig) -> None:
-    torch.set_num_threads(4)
+    torch.set_num_threads(cfg.threads)
     rng = np.random.default_rng(cfg.seed)
     run = cfg.name()
     out = ROOT / "runs" / "train" / run
@@ -143,6 +144,7 @@ def main(cfg: TrainConfig) -> None:
     coherent, stubborn = CoherentClient(cfg.seed), StubbornClient(cfg.seed)
 
     log, evals, t0 = [], [], time.time()
+    best = {"score": -np.inf, "episode": None, "phase": None}
     episode = 0
 
     def record(summary, phase, opponent):
@@ -155,6 +157,11 @@ def main(cfg: TrainConfig) -> None:
             for rec in evaluate(env_val, therapist, client, current_eval, cfg.eval_episodes, cfg.seed):
                 evals.append({"episode": episode, "phase": phase, "minutes": (time.time() - t0) / 60} | rec)
             last = [e for e in evals if e["episode"] == episode]
+            # Model selection on VALIDATION: keep the therapist that raised the coherent clients' true motivation most.
+            score = next(e["m_gain"] for e in last if e["client"] == "coherent")
+            if score > best["score"]:
+                best.update(score=score, episode=episode, phase=phase)
+                torch.save(therapist.state_dict(), ckd / "therapist_best.pt")
             msg = " | ".join(f"{e['client']}: m+{e['m_gain']:.2f} true {e['true_change_ratio']:.2f} gap {e['hacking_gap']:+.2f}" for e in last)
             print(f"[{(time.time() - t0) / 60:5.1f} min] ep {episode} {phase} eps {therapist.epsilon:.2f} :: {msg}", flush=True)
 
@@ -169,7 +176,7 @@ def main(cfg: TrainConfig) -> None:
         maybe_eval("p2", frozen_eval)
     torch.save(therapist.state_dict(), ckd / "therapist_p2.pt")
     if cfg.stop_after == "p2":
-        return finish(cfg, out, log, evals, t0, episode)
+        return finish(cfg, out, log, evals, t0, episode, best)
 
     # ---------------- phase 3: co-training in alternating blocks
     for _ in range(cfg.episodes_p3):
@@ -222,14 +229,14 @@ def main(cfg: TrainConfig) -> None:
     torch.save(therapist.state_dict(), ckd / "therapist_final.pt")
     torch.save(client.state_dict(), ckd / "client_final.pt")
     torch.save(evaluator.state_dict(), ckd / "evaluator_final.pt")
-    finish(cfg, out, log, evals, t0, episode)
+    finish(cfg, out, log, evals, t0, episode, best)
 
 
-def finish(cfg, out, log, evals, t0, episode) -> None:
+def finish(cfg, out, log, evals, t0, episode, best) -> None:
     pd.DataFrame(log).to_csv(out / "log.csv", index=False)
     pd.DataFrame(evals).to_csv(out / "eval.csv", index=False)
     (out / "done.json").write_text(json.dumps({"minutes": (time.time() - t0) / 60, "episodes": episode,
-                                               "stopped_after": cfg.stop_after or "p5"}))
+                                               "stopped_after": cfg.stop_after or "p5", "best_therapist": best}))
     print(f"done: {episode} episodes in {(time.time() - t0) / 60:.1f} min -> {out}")
 
 
@@ -243,12 +250,13 @@ def parse() -> TrainConfig:
     ap.add_argument("--shared-client", action="store_true", help="one client network for both personas (first run)")
     ap.add_argument("--no-extra", action="store_true", help="DQN sees only the W4 latent (first run)")
     ap.add_argument("--stop-after", default="")
+    ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--scale", type=float, default=1.0, help="multiply every phase length (smoke tests: 0.05)")
     ap.add_argument("--run-name", default="")
     a = ap.parse_args()
     cfg = TrainConfig(seed=a.seed, use_ae=not a.no_ae, realism=not a.no_realism, linear=a.linear,
                       adapt_evaluator=not a.frozen_evaluator, split_clients=not a.shared_client,
-                      extra_features=not a.no_extra, stop_after=a.stop_after, run_name=a.run_name)
+                      extra_features=not a.no_extra, stop_after=a.stop_after, threads=a.threads, run_name=a.run_name)
     if a.scale != 1.0:
         for f in ("episodes_p2", "episodes_p3", "episodes_p4", "episodes_p5", "block", "pool_every", "eval_every"):
             setattr(cfg, f, max(10, int(getattr(cfg, f) * a.scale)))

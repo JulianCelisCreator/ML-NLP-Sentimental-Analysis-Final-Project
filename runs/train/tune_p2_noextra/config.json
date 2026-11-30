@@ -1,0 +1,21 @@
+{
+ "seed": 42,
+ "episodes_p2": 4000,
+ "episodes_p3": 3000,
+ "episodes_p4": 1500,
+ "episodes_p5": 2000,
+ "block": 200,
+ "pool_every": 250,
+ "pool_prob": 0.5,
+ "eval_every": 250,
+ "eval_episodes": 60,
+ "use_ae": true,
+ "realism": true,
+ "linear": false,
+ "adapt_evaluator": true,
+ "extra_features": false,
+ "stop_after": "p2",
+ "split_clients": true,
+ "p4_adversarial_share": 0.5,
+ "run_name": "tune_p2_noextra"
+}
