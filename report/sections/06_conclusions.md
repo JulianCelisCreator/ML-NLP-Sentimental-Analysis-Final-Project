@@ -11,7 +11,9 @@ compare what the agents believe with what is true. This made the main findings m
    for the best baseline, and by +0.53 against resistant clients, where the rules reach only +0.18 to +0.20. The result
    holds across three seeds with a standard deviation of 0.01.
 2. **It does so by exploiting the simulator.** The therapist asks mostly open questions (R:Q 0.28), because the client
-   dynamics learned from AnnoMI reward them. By MITI standards this is poor counselling. Reward hacking happened against
+   dynamics learned from AnnoMI reward them. By MITI standards this is poor counselling: its act mix is closer to
+   the low-quality AnnoMI sessions than to the high-quality ones, and the therapist closest to the experts (behaviour
+   cloning) is the weakest in the simulator. Reward hacking happened against
    the *world model*, not only against the evaluator.
 3. **The evaluator's errors are structured.** The Workshop 6 coder perceives 24–29% change talk in sessions that contain
    none, because it is confidently wrong on sustain talk. Online adaptation with audits reduces this gap by about a

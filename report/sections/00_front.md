@@ -32,7 +32,8 @@ is true, measurable.
 
 The selected therapist raises the clients' hidden motivation by +0.56 on unseen test sessions, against +0.46 for
 hand-written MI rules, and by +0.53 against resistant clients, against +0.20. However, it does so by asking mostly open
-questions: it exploits the learned client dynamics rather than following MI practice. The evaluator perceives 24–29%
+questions: it exploits the learned client dynamics rather than following MI practice, and its act mix is closer
+to low-quality than to high-quality AnnoMI counsellors. The evaluator perceives 24–29%
 change talk in sessions that contain none. Online adaptation with audits reduces this gap by about a quarter, but the
 abstain policy cannot catch confident errors. Co-training shows damped best-response oscillations, non-stationarity
 caused by the evaluator's adaptation, and mode collapse of the learned clients. In ablations, removing the realism

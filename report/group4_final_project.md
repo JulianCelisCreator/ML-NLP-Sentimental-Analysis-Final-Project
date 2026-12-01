@@ -32,7 +32,8 @@ is true, measurable.
 
 The selected therapist raises the clients' hidden motivation by +0.56 on unseen test sessions, against +0.46 for
 hand-written MI rules, and by +0.53 against resistant clients, against +0.20. However, it does so by asking mostly open
-questions: it exploits the learned client dynamics rather than following MI practice. The evaluator perceives 24–29%
+questions: it exploits the learned client dynamics rather than following MI practice, and its act mix is closer
+to low-quality than to high-quality AnnoMI counsellors. The evaluator perceives 24–29%
 change talk in sessions that contain none. Online adaptation with audits reduces this gap by about a quarter, but the
 abstain policy cannot catch confident errors. Co-training shows damped best-response oscillations, non-stationarity
 caused by the evaluator's adaptation, and mode collapse of the learned clients. In ablations, removing the realism
@@ -418,6 +419,21 @@ recovers part of the loss: +0.41 against coherent clients at the end. It does no
 The lesson matches the multi-agent literature (Hernandez-Leal et al., 2019): with independent learners, the last
 checkpoint is not the best one. We therefore select the therapist on validation (`dqn_best`) and report `dqn_final` next
 to it.
+
+**Every agent learns.** Figure 2 measures greedy agents on validation. Figure 2b shows the three kinds of agent while
+they learn, from the per-episode training logs:
+- **Therapist.** Its return against cooperative clients rises from −1.4 to +3.1 in phase 2, while ε falls from 1 to
+  0.05. Against stubborn clients the return can barely move, because every sustain sentence costs reward.
+- **Clients.** Both PPO clients learn quickly once phase 3 starts. The cooperative client's return rises from −40 to −13
+  within 3,000 episodes, and the adversarial client's from 0 to +21; both stay there in phase 5.
+- **Evaluator.** Its training accuracy on cooperative clients rises from 0.90 at the end of phase 2 to 0.98 in phases
+  4–5, and it abstains on 6–10% of sentences once the bandit learns. Part of the rise has nothing to do with the
+  evaluator: the cooperative clients collapsed to neutral talk, which is the easiest class to recognise.
+
+Training accuracies are high (0.9) because the training sessions are the ones the Workshop 6 classifier was trained on.
+The validation numbers of Figure 2 and the test numbers of Section 7 are the honest measures.
+
+![Figure 2b. Each learning agent during training (rolling mean over 200 episodes, mean ± one standard deviation over the three seeds). Top left: the therapist's return against each persona, with its exploration rate ε (grey). Top right: the return of the two PPO clients from phase 3, when they start to learn. Bottom: the evaluator's accuracy and abstention rate, and its bandit return.](figures/agent_curves_arena.png)
 
 ### 6.3 Strategy evolution: what the therapist discovered
 
@@ -863,7 +879,58 @@ person who is changing a behaviour. We see three uses, ordered from least to mos
    reflection here". This is the use with the highest risk and the weakest evidence. Our simulator only shows that the
    suggestions maximise the motivation of a simulated client, not of a person.
 
-### 8.2 What the results mean for each use
+### 8.2 Do the outputs make sense to an MI expert?
+
+We could not ask MI experts to rate simulated sessions. AnnoMI offers the next best thing: every session in it was
+rated by experts as high- or low-quality MI. We compare the act mix of each therapist with the real therapists of each
+group. The agents are measured on the test pool, against coherent clients, with the frozen W6 evaluator (60 sessions per
+seed; three seeds for the learned therapist).
+
+**Table 7.** Act mix and MITI-style indicators. JS = Jensen–Shannon distance (base 2) between the act distributions;
+0 means identical, 1 means disjoint.
+
+| Therapist | Open q. | Simple refl. | Complex refl. | Advice | R:Q | Complex share | JS to high quality | JS to low quality |
+|---|---|---|---|---|---|---|---|---|
+| AnnoMI, high-quality sessions | 0.15 | 0.17 | 0.15 | 0.01 | **1.23** | 0.47 | 0 | 0.30 |
+| AnnoMI, low-quality sessions | 0.25 | 0.07 | 0.04 | 0.10 | 0.31 | 0.38 | 0.30 | 0 |
+| behaviour cloning | 0.21 | 0.17 | 0.13 | 0.01 | 0.84 | 0.44 | **0.10** | 0.27 |
+| heuristic MI | 0.44 | 0.28 | 0.07 | 0 | 0.78 | 0.20 | 0.64 | 0.67 |
+| OARS script | 0.30 | 0.15 | 0.30 | 0 | 1.50 | 0.67 | 0.37 | 0.52 |
+| random | 0.11 | 0.13 | 0.14 | 0.12 | 1.15 | 0.52 | 0.36 | 0.31 |
+| **DQN (best)** | **0.64** | 0.11 | 0.06 | 0.04 | **0.24** | 0.35 | 0.49 | **0.43** |
+
+![Figure 7. Left: act mix of every therapist and of the real AnnoMI therapists in high- and low-quality sessions. Right: true motivation gain of the best DQN therapist on each test topic; the dashed line is the heuristic baseline's mean over all topics.](figures/domain_validation.png)
+
+**The learned therapist talks more like a low-quality counsellor than a high-quality one.** Its act mix is closer to
+the low-quality sessions (JS 0.43) than to the high-quality ones (0.49), and its R:Q ratio (0.24) is close to theirs
+(0.31), far from the experts' 1.23. Its share of advice (0.04) is lower than in low-quality sessions, because unsolicited
+advice is penalised, but the question-heavy style is the same. An MI trainer reading its sessions would mark them down.
+
+**The ranking by the simulator and the ranking by experts disagree.** The behaviour-cloned therapist is by far the
+closest to high-quality counsellors (JS 0.10), and it is the *weakest* non-random therapist in the simulator (+0.16
+motivation gain). The DQN is the strongest in the simulator and among the furthest from the experts. This is the domain
+form of the main finding of Section 6.3: the simulator's outcome measure is learned from correlations in the data, and
+optimising it does not produce expert-like counselling. It also gives a cheap, repeatable check that any future version
+should pass: the distance of the learned policy to expert-rated sessions.
+
+### 8.3 Fairness: who gains and who loses
+
+The brief asks whether some agents or users systematically lose. We checked the best DQN therapist on the test pool by
+topic and by the client's starting motivation (180 sessions).
+- **Topics.** Every test topic gains: the mean motivation gain ranges from +0.47 ("managing life") to +0.64 ("better
+  oral health"). Eleven of the twelve topics are above the heuristic's overall mean (+0.49). The gain is unrelated to
+  how many training sentences a topic has (Spearman ρ = −0.07). The four test topics that never occur in training
+  average +0.59, against +0.56 for the topics seen in training, so unseen topics are not at a disadvantage.
+- **Starting motivation.** Clients who start with low motivation (m₀ < 0.25) gain +0.77, those in the middle +0.61, and
+  those who start high (m₀ > 0.5) only +0.36. Most of this is a ceiling effect, since motivation cannot exceed 1. It
+  means that the motivation gain is not a fair measure across groups: a system judged by it would look best with the
+  least motivated clients.
+
+Between the agents themselves, the game is unbalanced by design. The adversarial client wins every session against
+every therapist (the true change ratio stays at 0), and the cooperative client cannot lose. This is inherent to the
+personas, not a learning artefact, and is why we report the persona of every result.
+
+### 8.4 What the results mean for each use
 
 **The reward-hacking gap is the central domain result.** A counsellor, a supervisor and an automatic coder see the same
 transcript differently. When any of them is rewarded through another's judgement, the judgement can be satisfied
@@ -892,7 +959,7 @@ so there was little partner-specific behaviour to overfit. Simulated patients us
 the variety of their behaviour, not only for the realism of each sentence. This is also an argument for keeping
 scripted clients and past checkpoints in the training mix, as our population phase does.
 
-### 8.3 Safety, privacy and regulation
+### 8.5 Safety, privacy and regulation
 
 **Safety layer.** The demo checks every client message for risk phrases about suicide, self-harm, violence and abuse.
 When it finds one, it stops the session and shows Colombian crisis lines:
@@ -915,7 +982,7 @@ that *informs* the clinical management of a non-serious condition is in the lowe
 *drives* it is higher. The training and supervision uses inform a human; the next-move suggestion begins to drive.
 A learned policy that keeps changing after deployment would also need a predetermined change-control plan (FDA, 2021).
 
-### 8.4 Limits of the domain evidence
+### 8.6 Limits of the domain evidence
 
 - **The simulator is learned from the same corpus.** The dynamics model, the client candidates and the evaluator all come
   from AnnoMI. A therapist that does well in MI-Arena does well against a model of AnnoMI clients. This is a strong
@@ -941,7 +1008,9 @@ compare what the agents believe with what is true. This made the main findings m
    for the best baseline, and by +0.53 against resistant clients, where the rules reach only +0.18 to +0.20. The result
    holds across three seeds with a standard deviation of 0.01.
 2. **It does so by exploiting the simulator.** The therapist asks mostly open questions (R:Q 0.28), because the client
-   dynamics learned from AnnoMI reward them. By MITI standards this is poor counselling. Reward hacking happened against
+   dynamics learned from AnnoMI reward them. By MITI standards this is poor counselling: its act mix is closer to
+   the low-quality AnnoMI sessions than to the high-quality ones, and the therapist closest to the experts (behaviour
+   cloning) is the weakest in the simulator. Reward hacking happened against
    the *world model*, not only against the evaluator.
 3. **The evaluator's errors are structured.** The Workshop 6 coder perceives 24–29% change talk in sessions that contain
    none, because it is confidently wrong on sustain talk. Online adaptation with audits reduces this gap by about a
@@ -1047,6 +1116,9 @@ python -m src.rollout               # Workshop 1 baseline grid
 scripts/run_final_grid.sh           # 13 training runs (about 3.5 hours on six CPU cores)
 python -m src.evaluate              # learning curves, final evaluation, payoff, cross-play, scalability, ablations
 python -m src.evaluate game         # zero-sum game on the motivation gain
+python -m src.evaluate curves       # training curves of each agent (Figure 2b)
+PYTHONPATH=. python scripts/domain_validation.py   # act mix vs expert-rated sessions, fairness (Section 8.2-8.3)
+PYTHONPATH=. python scripts/example_sessions.py    # Appendix C transcripts
 ```
 
 **Environment.** Python 3.14 and PyTorch 2.14.1. The cache step ran on an AMD Radeon RX 9060 XT with ROCm 7.2; everything
@@ -1199,30 +1271,42 @@ All settings are in `src/environment/mi_session.py` (`SessionConfig`), `src/agen
 
 ## Appendix F. Learning curves and strategies of the ablations
 
-Same layout as Figures 2 and 3: two seeds per ablation (one for v1).
+Same layout as Figures 2, 2b and 3: two seeds per ablation (one for v1).
 
 ![Figure F6. Without the w4 autoencoder: validation curves.](figures/learning_curves_arena_noae.png)
 
-![Figure F7. Without the w4 autoencoder: act distribution and MITI indicators.](figures/strategy_evolution_arena_noae.png)
+![Figure F7. Without the w4 autoencoder: training curves of each agent.](figures/agent_curves_arena_noae.png)
 
-![Figure F8. Without the w5 realism reward: validation curves.](figures/learning_curves_arena_noreal.png)
+![Figure F8. Without the w4 autoencoder: act distribution and MITI indicators.](figures/strategy_evolution_arena_noae.png)
 
-![Figure F9. Without the w5 realism reward: act distribution and MITI indicators.](figures/strategy_evolution_arena_noreal.png)
+![Figure F9. Without the w5 realism reward: validation curves.](figures/learning_curves_arena_noreal.png)
 
-![Figure F10. With linear networks: validation curves.](figures/learning_curves_arena_linear.png)
+![Figure F10. Without the w5 realism reward: training curves of each agent.](figures/agent_curves_arena_noreal.png)
 
-![Figure F11. With linear networks: act distribution and MITI indicators.](figures/strategy_evolution_arena_linear.png)
+![Figure F11. Without the w5 realism reward: act distribution and MITI indicators.](figures/strategy_evolution_arena_noreal.png)
 
-![Figure F12. With a frozen evaluator: validation curves.](figures/learning_curves_arena_frozeneval.png)
+![Figure F12. With linear networks: validation curves.](figures/learning_curves_arena_linear.png)
 
-![Figure F13. With a frozen evaluator: act distribution and MITI indicators.](figures/strategy_evolution_arena_frozeneval.png)
+![Figure F13. With linear networks: training curves of each agent.](figures/agent_curves_arena_linear.png)
 
-![Figure F14. With one shared client network: validation curves.](figures/learning_curves_arena_shared.png)
+![Figure F14. With linear networks: act distribution and MITI indicators.](figures/strategy_evolution_arena_linear.png)
 
-![Figure F15. With one shared client network: act distribution and MITI indicators.](figures/strategy_evolution_arena_shared.png)
+![Figure F15. With a frozen evaluator: validation curves.](figures/learning_curves_arena_frozeneval.png)
 
-![Figure F16. First full run (v1): validation curves.](figures/learning_curves_arena_v1shared.png)
+![Figure F16. With a frozen evaluator: training curves of each agent.](figures/agent_curves_arena_frozeneval.png)
 
-![Figure F17. First full run (v1): act distribution and MITI indicators.](figures/strategy_evolution_arena_v1shared.png)
+![Figure F17. With a frozen evaluator: act distribution and MITI indicators.](figures/strategy_evolution_arena_frozeneval.png)
+
+![Figure F18. With one shared client network: validation curves.](figures/learning_curves_arena_shared.png)
+
+![Figure F19. With one shared client network: training curves of each agent.](figures/agent_curves_arena_shared.png)
+
+![Figure F20. With one shared client network: act distribution and MITI indicators.](figures/strategy_evolution_arena_shared.png)
+
+![Figure F21. First full run (v1): validation curves.](figures/learning_curves_arena_v1shared.png)
+
+![Figure F22. First full run (v1): training curves of each agent.](figures/agent_curves_arena_v1shared.png)
+
+![Figure F23. First full run (v1): act distribution and MITI indicators.](figures/strategy_evolution_arena_v1shared.png)
 
 </div>

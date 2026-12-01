@@ -106,6 +106,64 @@ def learning_curves(kind_runs: list[Path], name: str):
     plt.close(fig)
 
 
+def agent_curves(kind_runs: list[Path], name: str, window: int = 200):
+    """Training curves of EACH learning agent from the per-episode logs (rolling mean, mean +- std over seeds):
+    the therapist's return and exploration rate, each PPO client's return while it learns (phase 3 on), and the
+    evaluator's accuracy, abstention rate and return, split by client persona."""
+    logs = [pd.read_csv(r / "log.csv") for r in kind_runs]
+    colors = {"cooperative": "#5A9E6F", "adversarial": "#8E5BB5"}
+
+    def band(ax, frames, col, color, label, mask=None):
+        series = []
+        for d in frames:
+            d = d if mask is None else d[mask(d)]
+            r = d.set_index("episode")[col].rolling(window, min_periods=window // 4).mean().dropna()
+            if r.empty:
+                continue
+            grid = np.arange(25, int(r.index.max()) + 1, 25)   # the same grid for every seed
+            aligned = r.reindex(np.union1d(r.index, grid)).ffill().reindex(grid)
+            series.append(aligned[aligned.index >= r.index.min()])
+        if not series:
+            return
+        m = pd.concat(series, axis=1).sort_index()
+        m = m[m.notna().all(axis=1)]    # only points every seed has reached
+        mu, sd = m.mean(axis=1), m.std(axis=1)
+        ax.plot(mu.index, mu, color=color, label=label, lw=1.4)
+        if len(frames) > 1:
+            ax.fill_between(mu.index, mu - sd, mu + sd, color=color, alpha=0.15, lw=0)
+
+    fig, axes = plt.subplots(2, 2, figsize=(14, 8))
+    ev0 = pd.read_csv(kind_runs[0] / "eval.csv")
+    for ax in axes.ravel():
+        shade_phases(ax, ev0)
+        ax.set_xlabel("training episode")
+    for persona in colors:
+        sel = lambda d, p=persona: d.persona == p
+        band(axes[0, 0], logs, "return_therapist", colors[persona], f"vs {persona} clients", sel)
+        band(axes[0, 1], logs, "return_client", colors[persona], f"{persona} PPO client",
+             lambda d, p=persona: (d.persona == p) & (d.phase != "p2"))
+        band(axes[1, 0], logs, "evaluator_accuracy", colors[persona], f"accuracy, {persona} clients", sel)
+        band(axes[1, 1], logs, "return_evaluator", colors[persona], f"{persona} clients", sel)
+    eps = axes[0, 0].twinx()
+    band(eps, logs, "epsilon", "#7F7F7F", "exploration ε")
+    eps.set_ylabel("ε", color="#7F7F7F")
+    ab = axes[1, 0].twinx()
+    band(ab, logs, "abstain_rate", "#C4561A", "abstention rate (all clients)")
+    ab.set_ylabel("abstention rate", color="#C4561A")
+    axes[0, 0].set_title("therapist (DQN): training return")
+    axes[0, 1].set_title("clients (PPO): training return, from phase 3")
+    axes[1, 0].set_title("evaluator: accuracy and abstention")
+    axes[1, 1].set_title("evaluator (bandit): training return")
+    for ax in axes.ravel():
+        ax.legend(fontsize=8, loc="lower left")
+    ab.legend(fontsize=8, loc="lower right")
+    fig.suptitle(f"{name}: each learning agent during training (rolling {window} episodes, {len(logs)} seed(s); "
+                 "shading = phase)", fontsize=11)
+    fig.tight_layout()
+    fig.savefig(OUT / f"agent_curves_{name}.png", dpi=130)
+    plt.close(fig)
+
+
 def strategy_evolution(kind_runs: list[Path], name: str):
     ev = pd.concat([pd.read_csv(r / "eval.csv") for r in kind_runs])
     ev = ev[ev.client == "coherent"].groupby("episode").mean(numeric_only=True)
@@ -361,6 +419,7 @@ def main(n_final: int = 50, n_payoff: int = 80) -> None:
     main_runs = kinds.get("arena", [])
     for kind, runs in kinds.items():
         learning_curves(runs, kind)
+        agent_curves(runs, kind)
         strategy_evolution(runs, kind)
     if not main_runs:
         print("no finished main runs")
@@ -393,7 +452,10 @@ def main(n_final: int = 50, n_payoff: int = 80) -> None:
 
 if __name__ == "__main__":
     import sys
-    if sys.argv[1:] == ["game"]:
+    if sys.argv[1:] == ["curves"]:
+        for kind, runs in runs_by_kind().items():
+            agent_curves(runs, kind)
+    elif sys.argv[1:] == ["game"]:
         d, _, r = load_pretrained()
         print(motivation_game(Corpus(), d, r, runs_by_kind()["arena"]))
     else:

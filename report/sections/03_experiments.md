@@ -62,6 +62,21 @@ The lesson matches the multi-agent literature (Hernandez-Leal et al., 2019): wit
 checkpoint is not the best one. We therefore select the therapist on validation (`dqn_best`) and report `dqn_final` next
 to it.
 
+**Every agent learns.** Figure 2 measures greedy agents on validation. Figure 2b shows the three kinds of agent while
+they learn, from the per-episode training logs:
+- **Therapist.** Its return against cooperative clients rises from −1.4 to +3.1 in phase 2, while ε falls from 1 to
+  0.05. Against stubborn clients the return can barely move, because every sustain sentence costs reward.
+- **Clients.** Both PPO clients learn quickly once phase 3 starts. The cooperative client's return rises from −40 to −13
+  within 3,000 episodes, and the adversarial client's from 0 to +21; both stay there in phase 5.
+- **Evaluator.** Its training accuracy on cooperative clients rises from 0.90 at the end of phase 2 to 0.98 in phases
+  4–5, and it abstains on 6–10% of sentences once the bandit learns. Part of the rise has nothing to do with the
+  evaluator: the cooperative clients collapsed to neutral talk, which is the easiest class to recognise.
+
+Training accuracies are high (0.9) because the training sessions are the ones the Workshop 6 classifier was trained on.
+The validation numbers of Figure 2 and the test numbers of Section 7 are the honest measures.
+
+![Figure 2b. Each learning agent during training (rolling mean over 200 episodes, mean ± one standard deviation over the three seeds). Top left: the therapist's return against each persona, with its exploration rate ε (grey). Top right: the return of the two PPO clients from phase 3, when they start to learn. Bottom: the evaluator's accuracy and abstention rate, and its bandit return.](figures/agent_curves_arena.png)
+
 ### 6.3 Strategy evolution: what the therapist discovered
 
 ![Figure 3. Left: the therapist's act distribution against coherent clients on validation during training, for seed 42. Right: two MITI-style indicators, the reflection-to-question ratio and the advice share.](figures/strategy_evolution_arena.png)

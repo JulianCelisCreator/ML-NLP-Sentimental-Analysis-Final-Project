@@ -11,6 +11,9 @@ python -m src.rollout               # Workshop 1 baseline grid
 scripts/run_final_grid.sh           # 13 training runs (about 3.5 hours on six CPU cores)
 python -m src.evaluate              # learning curves, final evaluation, payoff, cross-play, scalability, ablations
 python -m src.evaluate game         # zero-sum game on the motivation gain
+python -m src.evaluate curves       # training curves of each agent (Figure 2b)
+PYTHONPATH=. python scripts/domain_validation.py   # act mix vs expert-rated sessions, fairness (Section 8.2-8.3)
+PYTHONPATH=. python scripts/example_sessions.py    # Appendix C transcripts
 ```
 
 **Environment.** Python 3.14 and PyTorch 2.14.1. The cache step ran on an AMD Radeon RX 9060 XT with ROCm 7.2; everything
