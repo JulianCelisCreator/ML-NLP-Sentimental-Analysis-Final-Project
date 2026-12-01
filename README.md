@@ -1,0 +1,79 @@
+# MI-Arena — a multi-agent learning system for motivational-interviewing dialogue
+
+Team 4 — Final Project, Machine Learning 2026-III, Universidad Distrital Francisco José de Caldas
+(Prof. Carlos A. Sierra). Xiomara Salome Arias Arias · Julian David Celis Giraldo · Alejandro Gomez Moyano.
+
+Three learning agents meet in simulated **motivational-interviewing (MI)** counselling sessions built from the
+expert-annotated AnnoMI corpus:
+
+| Agent | Role | Neural network | RL |
+|---|---|---|---|
+| **Therapist** (dialogue agent) | Picks one of 8 MI acts per turn; the environment realises it as a real AnnoMI therapist sentence | MLP Q-network over the W4 dialogue-state latent | Double DQN, replay, target network |
+| **Client** (user simulator) | Replies with one of up to 24 real client sentences (change, neutral or sustain talk); cooperative or adversarial persona | Pointer network scoring candidate replies | PPO (one agent per persona) |
+| **Evaluator** (supervisor) | Labels each client sentence; decides when to ask a human coder | Workshop 6 RoBERTa talk-type head, adapted online | Contextual bandit (trust / abstain) |
+
+The environment always knows the **expert label** of every sentence, while the agents only see text vectors. That
+makes it possible to measure what the evaluator *perceives* against what is *true*, which is the reward-hacking gap.
+
+Design: [`docs/system_design.md`](docs/system_design.md). Final report: `report/group4_final_project.pdf`.
+
+## How each workshop is used
+
+| Workshop | In MI-Arena |
+|---|---|
+| W1 baselines | Random, OARS-script, heuristic-MI and behaviour-cloned therapists; coherent, replay and stubborn clients; frozen evaluator (`src/agents/baselines.py`) |
+| W2 deep learning | RoBERTa sentence vectors; the client-dynamics model that drives the hidden motivation (`src/pretrain.py`) |
+| W3 reinforcement learning | DQN, PPO and the contextual bandit (`src/agents/rl_agents.py`) |
+| W4 autoencoders | 89 → 16 dialogue-state autoencoder, 33% lower error than PCA-16 |
+| W5 GANs | Realism discriminator whose log D(real) is part of the client's reward |
+| W6 medical | Workshop 6 talk-type evaluator, MITI-style fidelity shaping, safety layer of the demo |
+
+## Setup
+
+Python 3.12–3.14 and Poetry.
+
+```bash
+poetry install                      # analysis environment
+poetry install --with demo          # + CPU torch and Gradio for the interactive demo
+```
+
+Training uses PyTorch. The results were produced on an AMD Radeon RX 9060 XT (ROCm 7.2, torch 2.14.1); any torch build
+works (`PYTHON=/path/to/python-with-torch`). Two external inputs are needed:
+
+- **AnnoMI**, downloaded automatically from https://github.com/uccollab/AnnoMI (research use; cite Wu et al. 2022, 2023).
+- **The Workshop 6 evaluator checkpoint** `final_rbase_full_ctx0_s43.pt`, a release asset of the W6 repository
+  (`JulianCelisCreator/ML-NLP-Sentimental-Analysis-W6`, tag `v1.0-medical-final`). By default it is read from
+  `../sexto_taller/checkpoints/`; pass `--evaluator PATH` to `src.data.cache` otherwise.
+
+## Reproduce
+
+```bash
+python -m src.data.cache            # RoBERTa vectors + W6 evaluator outputs for all 9,699 utterances (GPU: ~1 min)
+python -m src.pretrain              # phase 1: dynamics (W2), autoencoder (W4), discriminator (W5), behaviour cloning (W1)
+python -m src.rollout               # W1 baseline grid -> runs/baselines/
+scripts/run_final_grid.sh           # 3 main seeds + 5 ablations x 2 seeds (phases 2-5) -> runs/train/, checkpoints/train/
+python -m src.evaluate              # figures and tables -> runs/evaluation/
+python -m src.demo.app              # interactive demo on http://127.0.0.1:7860 (local only)
+```
+
+Every run is seeded; the validation/test pools use the Workshop 6 transcript split (`splits/`), and every configuration
+is evaluated with common random numbers.
+
+## Layout
+
+```
+src/data/            AnnoMI loading, the 8 MI acts, cache of vectors and evaluator outputs
+src/environment/     corpus pools and retrieval, raw dialogue state, the MI session environment
+src/agents/          networks (W2/W4/W5), W1 baselines, RL agents (DQN, PPO pair, adaptive evaluator)
+src/pretrain.py      phase 1
+src/train.py         phases 2-5 (therapist vs scripted clients, co-training, arms race, population play)
+src/evaluate.py      learning curves, strategy evolution, dynamics, payoff matrices and Nash, ablations
+src/demo/app.py      Gradio demo: a human plays the client
+runs/                metrics and logs of every run; checkpoints/ holds the weights (release asset)
+```
+
+## Safety and scope
+
+The demo is a research prototype for a university course. It is not therapy, it is English-only, and it stops and shows
+crisis lines (Colombia: Línea 192 opción 4; Bogotá: Línea 106; emergencies: 123) when risk phrases appear. Nothing
+leaves the local machine.
