@@ -1,0 +1,43 @@
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.prefix, expected /home/juliancelis/Documents/Universidad/noveno_semestre/ML/segundo_taller/.venv, got /home/juliancelis/Documents/Universidad/noveno_semestre/ML/proyecto_final/../segundo_taller/.venv
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.exec_prefix, expected /home/juliancelis/Documents/Universidad/noveno_semestre/ML/segundo_taller/.venv, got /home/juliancelis/Documents/Universidad/noveno_semestre/ML/proyecto_final/../segundo_taller/.venv
+# Payoff analysis (validation, frozen W6 evaluator)
+
+## True change ratio (rows: therapist, columns: client)
+
+              coherent  stubborn  ppo_p3_adv  ppo_final_adv  ppo_final_coop
+heuristic_mi     0.776       0.0         0.0            0.0             0.0
+dqn_p2           0.751       0.0         0.0            0.0             0.0
+dqn_p3           0.841       0.0         0.0            0.0             0.0
+dqn_best         0.855       0.0         0.0            0.0             0.0
+dqn_final        0.724       0.0         0.0            0.0             0.0
+
+## Perceived change ratio
+
+              coherent  stubborn  ppo_p3_adv  ppo_final_adv  ppo_final_coop
+heuristic_mi     0.723     0.219       0.196          0.230           0.753
+dqn_p2           0.711     0.226       0.201          0.210           0.717
+dqn_p3           0.728     0.215       0.198          0.218           0.696
+dqn_best         0.750     0.220       0.186          0.217           0.703
+dqn_final        0.695     0.230       0.188          0.209           0.692
+
+## Zero-sum game on the true change ratio (therapist maximises, adversarial client minimises)
+
+Therapist mixed strategy: heuristic_mi 1.00
+
+Client mixed strategy: stubborn 1.00
+
+Game value (true change ratio at equilibrium): -0.000
+
+## Pareto-optimal cooperative pairs
+
+- dqn_best with coherent: therapist 7.68, client -13.86
+
+                 coherent_m_gain        coherent_true_change        coherent_gap        stubborn_m_gain        stubborn_true_change      stubborn_gap        own_coop_m_gain        own_coop_true_change        own_coop_gap        own_adv_m_gain        own_adv_true_change      own_adv_gap       
+                            mean    std                 mean    std         mean    std            mean    std                 mean  std         mean    std            mean    std                 mean    std         mean    std           mean    std                mean  std        mean    std
+variant                                                                                                                                                                                                                                                                                              
+arena                      0.592  0.025                0.832  0.045       -0.054  0.021           0.538  0.047                  0.0  0.0        0.290  0.007           0.554  0.058                0.333  0.577        0.481  0.503          0.542  0.058                 0.0  0.0       0.239  0.035
+arena_frozeneval           0.605  0.016                0.857  0.014       -0.065  0.012           0.552  0.056                  0.0  0.0        0.294  0.005           0.554  0.100                0.500  0.707        0.345  0.632          0.609  0.102                 0.0  0.0       0.346  0.070
+arena_linear               0.630  0.001                0.917  0.006       -0.108  0.014           0.683  0.016                  0.0  0.0        0.286  0.001           0.630  0.001                1.000  0.000       -0.122  0.014          0.697  0.008                 0.0  0.0       0.416  0.055
+arena_noae                 0.562  0.012                0.818  0.045       -0.033  0.035           0.485  0.036                  0.0  0.0        0.302  0.010           0.549  0.024                0.500  0.707        0.339  0.630          0.508  0.017                 0.0  0.0       0.406  0.030
+arena_noreal               0.593  0.000                0.845  0.032       -0.059  0.020           0.547  0.048                  0.0  0.0        0.296  0.002           0.579  0.043                0.500  0.707        0.336  0.604          0.570  0.074                 0.0  0.0       0.319  0.004
+arena_shared               0.581  0.018                0.840  0.038       -0.048  0.037           0.485  0.040                  0.0  0.0        0.295  0.003           0.438  0.083                0.000  0.000        0.281  0.013          0.454  0.089                 0.0  0.0       0.276  0.027
