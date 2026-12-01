@@ -1,0 +1,27 @@
+=== 18:59 start arena_s44
+=== 18:59 start arena_s42
+=== 18:59 start arena_s43
+=== 19:55 end arena_s42 (0)
+=== 19:55 start arena_noae_s42
+=== 19:56 end arena_s44 (0)
+=== 19:56 start arena_noreal_s42
+=== 19:56 end arena_s43 (0)
+=== 19:56 start arena_linear_s42
+=== 20:38 end arena_linear_s42 (0)
+=== 20:38 start arena_frozeneval_s42
+=== 20:43 end arena_noreal_s42 (0)
+=== 20:43 start arena_shared_s42
+=== 20:43 end arena_noae_s42 (0)
+=== 20:43 start arena_noae_s43
+=== 21:22 end arena_frozeneval_s42 (0)
+=== 21:22 start arena_noreal_s43
+=== 21:25 end arena_shared_s42 (0)
+=== 21:25 start arena_linear_s43
+=== 21:29 end arena_noae_s43 (0)
+=== 21:29 start arena_frozeneval_s43
+=== 22:11 end arena_linear_s43 (0)
+=== 22:11 start arena_shared_s43
+=== 22:11 end arena_noreal_s43 (0)
+=== 22:16 end arena_frozeneval_s43 (0)
+=== 22:25 end arena_shared_s43 (0)
+=== 22:25 grid finished

@@ -62,12 +62,12 @@ class DemoEngine:
             sd = torch.load(ev_path, map_location="cpu")["head"]
             self.head_w, self.head_b = sd["weight"], sd["bias"]
         enc = StateEncoder(True)
-        th_path = TRAINED_RUN / "therapist_final.pt"
+        th_path = TRAINED_RUN / "therapist_best.pt"
         if th_path.exists():
             self.therapist = DQNTherapist(enc)
             self.therapist.load_state_dict(torch.load(th_path, map_location="cpu"))
             self.therapist.training = False
-            self.therapist_name = f"DQN agent ({TRAINED_RUN.name})"
+            self.therapist_name = f"DQN agent ({TRAINED_RUN.name}, best validation checkpoint)"
         else:
             self.therapist = HeuristicMITherapist()
             self.therapist_name = "heuristic MI baseline (no trained run found)"
