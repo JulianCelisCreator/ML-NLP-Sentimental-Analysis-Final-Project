@@ -1,4 +1,5 @@
-"""Render report/group4_final_project.md to PDF (Markdown -> HTML -> WeasyPrint).
+"""Render the final report (report/group4_final_project.md, assembled from report/sections/) and the system design
+document (docs/system_design.md) to PDF (Markdown -> HTML -> WeasyPrint).
 
     env -u VIRTUAL_ENV .venv/bin/python scripts/build_report.py
 """
@@ -61,17 +62,24 @@ def assemble() -> None:
     SRC.write_text("\n\n".join(parts) + "\n")
 
 
-def main() -> None:
-    assemble()
-    text = add_blank_lines_before_lists(SRC.read_text())
+def render(src: Path, out: Path) -> None:
+    text = add_blank_lines_before_lists(src.read_text())
     html = markdown.markdown(text, extensions=["tables", "md_in_html", "sane_lists"])
     # Turn the alt text of each figure into a visible caption below it.
     import re
     html = re.sub(r'<p><img alt="([^"]*)" src="([^"]*)" ?/?></p>',
                   r'<p><img alt="\1" src="\2"></p><p class="caption">\1</p>', html)
     doc = f"<html><head><meta charset='utf-8'><style>{CSS}</style></head><body>{html}</body></html>"
-    HTML(string=doc, base_url=str(SRC.parent)).write_pdf(OUT)
-    print(f"wrote {OUT.relative_to(ROOT)}")
+    HTML(string=doc, base_url=str(src.parent)).write_pdf(out)
+    print(f"wrote {out.relative_to(ROOT)}")
+
+
+def main() -> None:
+    """The final report (assembled from report/sections/) and the system design document."""
+    assemble()
+    render(SRC, OUT)
+    design = ROOT / "docs" / "system_design.md"
+    render(design, design.with_suffix(".pdf"))
 
 
 if __name__ == "__main__":

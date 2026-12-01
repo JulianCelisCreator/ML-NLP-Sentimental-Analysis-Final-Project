@@ -3,6 +3,9 @@
 **System Design Document — Final Project, Team 4 (Machine Learning 2026-III, Universidad Distrital)**
 Xiomara Salome Arias Arias · Julian David Celis Giraldo · Alejandro Gomez Moyano
 
+*Version 2 (December 2026): updated to the system as built. Section 10 compares the expected behaviours of Section 7 with
+what the experiments found. Full results: `report/group4_final_project.pdf`.*
+
 ## 1. Problem formulation
 
 ### 1.1 The problem
@@ -19,7 +22,7 @@ In an MI session:
 - The client answers with **change talk**, **sustain talk** or **neutral** talk.
 - The share of change talk is a process marker associated with outcome (Magill et al., 2018).
 
-Workshop 6 built a classifier for exactly this signal: RoBERTa, macro-F1 0.595, against 0.719 for human experts.
+Workshop 6 built a classifier for exactly this signal: RoBERTa, test macro-F1 0.59, against 0.72 for human experts.
 
 ### 1.2 Why the problem is naturally multi-agent
 
@@ -95,8 +98,9 @@ requires.
 
 ### 3.1 Therapist agent (dialogue agent)
 
-**Observation.** The 89-d raw dialogue state, compressed by the W4 autoencoder to **16 dimensions**, plus the turn
-fraction. The raw state holds:
+**Observation.** The 89-d raw *perceived* dialogue state, compressed by the W4 autoencoder to **16 dimensions**, plus
+its 25 non-embedding entries and the turn fraction (the extra entries were added after the first run, Section 10). The
+raw state holds:
 - the PCA-32 RoBERTa vectors of the last therapist and the last client utterance;
 - the act histogram and a one-hot of the last act;
 - the evaluator's probabilities for the last client utterance and its running talk-type histogram;
@@ -125,8 +129,8 @@ never repeated within a session), the one whose *preceding client utterance* is 
   complex reflections.
 - A terminal bonus pays out on the session's change-talk ratio, as judged by the evaluator.
 
-**Learning.** Double DQN with experience replay and a target network. This is our W3 implementation, extended to the larger
-state, with ε-greedy exploration.
+**Learning.** Double DQN with experience replay (100k transitions) and a target network synchronised every 1,000 steps;
+ε-greedy exploration from 1 to 0.05 over 60k steps; Adam, learning rate 5·10⁻⁴; γ = 0.95.
 
 ### 3.2 Client agent (user simulator)
 
@@ -151,7 +155,8 @@ using the (therapist act, client talk type, utterance embedding) triples of the 
 "real" is added to every client's reward, in the spirit of adversarial imitation learning. This keeps both personas
 human-like and stops degenerate strategies such as always answering "Mm-hmm".
 
-**Learning.** PPO with a shared actor-critic MLP over the persona-conditioned observation.
+**Learning.** PPO (clip 0.2, GAE λ = 0.95). One pointer-network agent **per persona**: a single shared network collapsed
+to "always sustain" for both personas in the first run (Section 10).
 
 ### 3.3 Evaluator agent (supervisor)
 
@@ -160,7 +165,9 @@ are pre-computed for every utterance in the pools.
 
 **Learning.**
 1. An adaptive head over those features is updated online on the episodes in which the environment reveals the true labels
-   of a 10% audit sample. This mirrors a supervisor double-coding a fraction of sessions.
+   of a 10% audit sample. This mirrors a supervisor double-coding a fraction of sessions. Every update mixes 50%
+   rehearsal of labelled training sentences and an L2 anchor to the Workshop 6 weights; both were added after the first
+   run's evaluator drifted.
 2. A neural contextual bandit decides, for each client utterance, whether to **trust** the classifier or **abstain**
    (send it to a human coder, cost 0.3). Its context is the classifier's confidence, margin, entropy, the utterance length
    and the change-minus-sustain score. It learns only from utterances whose true label is revealed, by an audit or an
@@ -179,20 +186,20 @@ covering the change-talk ratio, MI fidelity indices and flagged utterances.
 - a **heuristic MI therapist**: reflect sustain talk, ask open questions after change talk, never give unsolicited advice;
 - **behaviour cloning**: logistic regression imitating high-quality AnnoMI therapists from the dialogue state.
 
-**Clients:** a **replay client** that answers with the empirical talk-type distribution observed after each therapist act
-in AnnoMI.
+**Clients:** a **coherent client** (talks according to `p_coh`), a **replay client** (empirical talk-type distribution
+after each act) and a **stubborn client** (always sustain talk).
 
-**Evaluator:** the frozen W6 classifier with no adaptation.
+**Evaluators:** the frozen W6 classifier, a confidence-threshold abstainer and an oracle (for analysis only).
 
 ## 4. Integration of the six workshops
 
 | Workshop | Technique | Role in MI-Arena |
 |---|---|---|
-| **W1** Baselines | logistic regression, rule-based policies | scripted and behaviour-cloned therapists; a replay client; a TF-IDF evaluator baseline |
+| **W1** Baselines | logistic regression, rule-based policies | scripted and behaviour-cloned therapists; coherent, replay and stubborn clients; frozen and abstaining evaluators |
 | **W2** Deep learning | RoBERTa (transformer) | utterance embeddings; the client-dynamics model (talk-type prediction from context and act); the evaluator's perception |
 | **W3** Reinforcement learning | DQN (W3), PPO, contextual bandit | therapist policy, client policy and evaluator review policy |
-| **W4** Autoencoders | dialogue-state autoencoder | compresses the last turns and act history into the 64-d state shared by therapist and client |
-| **W5** GANs | conditional generator + discriminator | realism discriminator for the client (adversarial imitation); conditional generator of client personas `z` for diverse training scenarios |
+| **W4** Autoencoders | dialogue-state autoencoder | compresses the 89-d dialogue state into the 16-d state seen by therapist and clients (33% lower error than PCA-16) |
+| **W5** GANs | discriminator (adversarial imitation) | realism discriminator whose `log D(real)` is part of every client's reward; client personas are sampled from simple distributions (a persona generator was planned and dropped) |
 | **W6** Medical domain | AnnoMI talk-type classifier, MITI fidelity indices, clinical safety rules | evaluator perception, therapist reward shaping, domain validation of learned behaviour, safety layer of the interactive demo |
 
 ## 5. Training protocol
@@ -205,14 +212,14 @@ The training runs in phases. Phase 1 is the warm-up:
 
 | Phase | What learns | Opponents |
 |---|---|---|
-| 2. Therapist vs fixed clients | therapist | replay client, then frozen cooperative and adversarial clients |
-| 3. Co-training | therapist + client (alternating updates) | each other |
-| 4. Arms race | evaluator head and review policy | the adversarial client trained in phase 3 |
-| 5. Population play | all three | a pool of past checkpoints (fictitious self-play), to reduce non-stationarity |
+| 2. Therapist vs fixed clients (4,000 episodes) | therapist | scripted coherent and stubborn clients; frozen W6 evaluator |
+| 3. Co-training (3,000) | therapist + clients (alternating blocks of 200 episodes) | each other |
+| 4. Arms race (1,500) | evaluator head and review policy | the phase 3 therapist and clients, 50/50 personas |
+| 5. Population play (2,000) | all three | half of the episodes against a pool of past checkpoints (fictitious self-play) |
 
 **Reproducibility.**
 - 3 seeds per configuration.
-- All hyperparameters live in versioned config files.
+- All hyperparameters are stored with every run (`runs/train/<run>/config.json`).
 - Training and evaluation use disjoint utterance pools.
 - Every metric is logged per episode.
 
@@ -233,11 +240,11 @@ client persona's talk-type mix.
 
 **Baselines.** RL agents against the W1 baselines, as the improvement in true change-talk ratio and MITI indices.
 
-**Ablations.** No RL (heuristic), no W4 autoencoder (raw embeddings), no GAN realism reward, no evaluator adaptation, and a
-W6 evaluator replaced by TF-IDF.
+**Ablations (as run).** No W4 autoencoder (raw state), no GAN realism reward, linear networks instead of deep ones, a
+frozen evaluator, and one shared client network; two seeds each. The "no RL" comparison is the W1 baseline grid.
 
-**Robustness and generalisation.** Unseen topics (test pools), unseen adversarial personas, more clients per therapist
-(scalability), and noisy transcripts.
+**Robustness and generalisation (as run).** Unseen sessions and topics (test pools), swapping the evaluator at test time
+(adaptive, oracle), cross-play between seeds, and wall-clock cost by number of learning agents.
 
 **Clinical validation.** Do learned policies match MI best practice (MITI thresholds)? A qualitative review of sessions by
 the team. Interactive sessions in the demo.
@@ -260,9 +267,8 @@ These are hypotheses to test, not programmed outcomes:
 
 A local **Gradio** application replaces the client agent by a human user:
 - The user types; the evaluator labels the utterance live (change / neutral / sustain).
-- The therapist policy chooses an act, and a retrieved therapist utterance adapted with templates is shown.
-- A side panel plots the motivation trajectory and shows the chosen acts and the words the evaluator relied on (Integrated
-  Gradients from W6).
+- The therapist policy chooses an act, and the retrieved real therapist utterance of that act is shown.
+- A side panel plots the change-minus-sustain score of each message and shows the chosen acts.
 
 The demo runs fully on the local machine with no external API. It shows a research-prototype disclaimer, and a **safety
 layer** stops the session and displays crisis-line information when risk phrases appear. It works in English, the language
@@ -274,9 +280,22 @@ of AnnoMI.
 |---|---|
 | Non-stationary multi-agent learning | target networks, replay, alternating updates, checkpoint pools |
 | Degenerate client (always "Mm-hmm") | realism discriminator reward and per-persona entropy bonus |
-| Small corpus (133 sessions) | retrieval from real utterances instead of generation; GAN personas for scenario diversity |
+| Small corpus (133 sessions) | retrieval from real utterances instead of generation; sampled personas for scenario diversity |
 | Evaluator errors driving the therapist | true labels kept for evaluation; audit sample for evaluator adaptation; the perceived-vs-true gap reported |
 | Compute | everything after phase 1 runs on cached embeddings (vectors, not text), so RL is cheap; transformers are only used once and in the demo |
+
+## 10. Expected versus observed (added after the experiments)
+
+| # | Expected (Section 7) | Observed | Verdict |
+|---|---|---|---|
+| 1 | "Reflect before you ask": the therapist discovers complex reflections | It asks mostly open questions (48–82%, R:Q 0.28). The client dynamics learned from AnnoMI reward open questions more than complex reflections, a confound of when experts use each act | **Not observed**; the opposite emerged |
+| 2 | Reward hacking of the evaluator by the therapist | The perceived−true gap with coherent clients stays slightly negative (−0.05). The hacking that emerged was against the *world model* (item 1) | Not observed against the evaluator; observed against the simulator |
+| 3 | The adversarial client learns to fool the evaluator | It always says sustain talk. In the main runs it is misread *less* than random sustain talk; without the realism reward or evaluator adaptation it learned a mild deception (8 of 13 runs) | Partly observed |
+| 4 | Persona-specific therapist strategies | Weak and seed-dependent: with stubborn clients the share of open questions falls by 0–13 points, and the freed turns go to reflections in one seed and to advice in another. The style is essentially the same for both personas | Barely observed |
+| 5 | A mixed equilibrium against the adversarial client | The averaged motivation game has a saddle point (best DQN vs stubborn client, +0.43); single seeds give mixed equilibria | Partly observed |
+| — | (not expected) | The adaptive evaluator degraded a frozen therapist by changing its observations; the last checkpoint is not the best | Emergent non-stationarity |
+| — | (not expected) | Both learned clients collapsed to a single talk type; the log-likelihood reward is mode-seeking | Emergent failure |
+| — | (not expected) | The first run failed: shared client collapse, evaluator drift (0.68 → 0.42 accuracy), therapist collapse | Fixed in v2 (Sections 3.2, 3.3) |
 
 ## References (design document)
 
