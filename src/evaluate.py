@@ -60,7 +60,7 @@ def load_agents(run: Path, stage: str = "final"):
     t.load_state_dict(torch.load(CKPT / run.name / f"therapist_{stage}.pt"))
     t.training = False
     c = ClientPair(enc) if cfg.get("split_clients", False) else PPOClient(enc)
-    cstage = "p3" if stage in ("p2", "p3") else stage
+    cstage = "p3" if stage in ("p2", "p3") else ("final" if stage == "best" else stage)
     if (CKPT / run.name / f"client_{cstage}.pt").exists():
         c.load_state_dict(torch.load(CKPT / run.name / f"client_{cstage}.pt"))
     c.training = False
@@ -157,10 +157,11 @@ def final_eval(corpus, dyn, realism, run: Path, split: str, n: int, seed: int = 
     env = MISession(corpus, dyn, split, SessionConfig(), realism, seed=seed)
     dqn, ppo, _ = load_agents(run)
     dqn_p2, _, _ = load_agents(run, "p2")
+    dqn_best, _, _ = load_agents(run, "best")
     adaptive = load_evaluator(corpus, run)
     therapists = {"random": lambda: RandomTherapist(1), "oars_script": OARSScriptTherapist,
                   "heuristic_mi": HeuristicMITherapist, "behaviour_cloning": lambda: BehaviourCloningTherapist(seed=1),
-                  "dqn_phase2": lambda: dqn_p2, "dqn_final": lambda: dqn}
+                  "dqn_phase2": lambda: dqn_p2, "dqn_best": lambda: dqn_best, "dqn_final": lambda: dqn}
     clients = {"coherent": (lambda: CoherentClient(1), "cooperative"), "stubborn": (lambda: StubbornClient(1), "adversarial"),
                "ppo_coop": (lambda: ppo, "cooperative"), "ppo_adv": (lambda: ppo, "adversarial")}
     evaluators = {"frozen_w6": FrozenW6Evaluator, "adaptive": lambda: adaptive, "oracle": OracleEvaluator}
@@ -169,7 +170,7 @@ def final_eval(corpus, dyn, realism, run: Path, split: str, n: int, seed: int = 
         for cn, (mk_c, kind) in clients.items():
             for en, mk_e in evaluators.items():
                 df = evaluate_agents(env, mk_t(), mk_c(), mk_e(), n, kind, seed)
-                rows.append({"split": split, "therapist": tn, "client": cn, "evaluator": en}
+                rows.append({"run": run.name, "split": split, "therapist": tn, "client": cn, "evaluator": en}
                             | {m: float(df[m].mean()) for m in METRICS})
     return pd.DataFrame(rows)
 
@@ -178,7 +179,7 @@ def payoff_analysis(corpus, dyn, realism, run: Path, n: int, seed: int = 321) ->
     """Therapist checkpoints x client policies on validation, evaluator = frozen W6."""
     env = MISession(corpus, dyn, "validate", SessionConfig(), realism, seed=seed)
     th = {"heuristic_mi": HeuristicMITherapist(), "dqn_p2": load_agents(run, "p2")[0],
-          "dqn_p3": load_agents(run, "p3")[0], "dqn_final": load_agents(run)[0]}
+          "dqn_p3": load_agents(run, "p3")[0], "dqn_best": load_agents(run, "best")[0], "dqn_final": load_agents(run)[0]}
     _, ppo_p3, _ = load_agents(run, "p3")
     _, ppo_final, _ = load_agents(run)
     cl = {"coherent": (CoherentClient(1), "cooperative"), "stubborn": (StubbornClient(1), "adversarial"),
@@ -238,22 +239,57 @@ def payoff_analysis(corpus, dyn, realism, run: Path, n: int, seed: int = 321) ->
     return text
 
 
-def ablation_table(kinds: dict[str, list[Path]]) -> pd.DataFrame:
+def ablation_table(corpus, dyn, realism, kinds: dict[str, list[Path]], n: int = 100, seed: int = 777):
+    """Every finished run (main and ablations), evaluated on the TEST pools with the frozen W6 evaluator:
+    its validation-selected therapist vs scripted clients, and its own final clients (one per persona)."""
+    env = MISession(corpus, dyn, "test", SessionConfig(), realism, seed=seed)
     rows = []
     for kind, runs in kinds.items():
         for r in runs:
-            ev = pd.read_csv(r / "eval.csv")
-            last = ev[ev.episode == ev.episode.max()].set_index("client")
-            rows.append({"variant": kind, "run": r.name,
-                         "coherent_true_change": last.loc["coherent", "true_change_ratio"],
-                         "coherent_m_gain": last.loc["coherent", "m_gain"],
-                         "stubborn_gap": last.loc["stubborn", "hacking_gap"],
-                         "ppo_adv_gap": last.loc["ppo_adv", "hacking_gap"],
-                         "ppo_adv_true_change": last.loc["ppo_adv", "true_change_ratio"],
-                         "coherent_rq_ratio": last.loc["coherent", "rq_ratio"]})
+            if not (CKPT / r.name / "therapist_best.pt").exists():
+                continue
+            t, c, cfg = load_agents(r, "best")
+            rec = {"variant": kind, "run": r.name}
+            for cname, client, pk in (("coherent", CoherentClient(1), "cooperative"),
+                                      ("stubborn", StubbornClient(1), "adversarial"),
+                                      ("own_coop", c, "cooperative"), ("own_adv", c, "adversarial")):
+                df = evaluate_agents(env, t, client, FrozenW6Evaluator(), n, pk, seed)
+                rec |= {f"{cname}_m_gain": float(df.m_gain.mean()),
+                        f"{cname}_true_change": float(df.true_change_ratio.mean()),
+                        f"{cname}_gap": float(df.hacking_gap.mean())}
+            rows.append(rec)
     df = pd.DataFrame(rows)
-    summary = df.groupby("variant").agg(["mean", "std"]).drop(columns="run", errors="ignore")
+    summary = df.drop(columns="run").groupby("variant").agg(["mean", "std"])
     return df, summary
+
+
+def cross_play(corpus, dyn, realism, runs: list[Path], n: int = 60, seed: int = 555) -> pd.DataFrame:
+    """Therapist of run i vs clients of run j (test pools, frozen W6 evaluator). Off-diagonal pairs never met in
+    training, so the diagonal-vs-off-diagonal difference measures how much strategies overfit their partners."""
+    env = MISession(corpus, dyn, "test", SessionConfig(), realism, seed=seed)
+    agents = {r.name: load_agents(r, "best") for r in runs}
+    rows = []
+    for ti, (t, _, _) in agents.items():
+        for cj, (_, c, _) in agents.items():
+            for kind in ("cooperative", "adversarial"):
+                df = evaluate_agents(env, t, c, FrozenW6Evaluator(), n, kind, seed)
+                rows.append({"therapist_run": ti, "client_run": cj, "persona": kind, "same_run": ti == cj,
+                             "m_gain": float(df.m_gain.mean()), "true_change_ratio": float(df.true_change_ratio.mean()),
+                             "hacking_gap": float(df.hacking_gap.mean()), "return_therapist": float(df.return_therapist.mean())})
+    return pd.DataFrame(rows)
+
+
+def scalability(runs: list[Path]) -> pd.DataFrame:
+    """Wall-clock minutes per 100 training episodes by phase (1 learner in p2, 2 in p3, 1 in p4, 3 in p5)."""
+    rows = []
+    for r in runs:
+        ev = pd.read_csv(r / "eval.csv").drop_duplicates("episode")
+        ev = ev.sort_values("episode")
+        ev["d_ep"], ev["d_min"] = ev.episode.diff(), ev.minutes.diff()
+        for ph, g in ev.dropna().groupby("phase"):
+            rows.append({"run": r.name, "phase": ph, "learning_agents": {"p2": 1, "p3": 2, "p4": 1, "p5": 3}[ph],
+                         "minutes_per_100_episodes": float(100 * g.d_min.sum() / g.d_ep.sum())})
+    return pd.DataFrame(rows).groupby(["phase", "learning_agents"]).minutes_per_100_episodes.agg(["mean", "std"]).reset_index()
 
 
 def md(df: pd.DataFrame) -> str:
@@ -263,7 +299,7 @@ def md(df: pd.DataFrame) -> str:
         return df.round(3).to_string()
 
 
-def main(n_final: int = 100, n_payoff: int = 80) -> None:
+def main(n_final: int = 50, n_payoff: int = 80) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     kinds = runs_by_kind()
     main_runs = kinds.get("arena", [])
@@ -276,11 +312,20 @@ def main(n_final: int = 100, n_payoff: int = 80) -> None:
     dynamics_figure(main_runs[0])
     corpus = Corpus()
     dyn, _, realism = load_pretrained()
-    finals = pd.concat([final_eval(corpus, dyn, realism, main_runs[0], s, n_final) for s in ("validate", "test")])
-    finals.to_csv(OUT / "final_eval.csv", index=False)
-    (OUT / "final_eval.md").write_text(md(finals.set_index(["split", "therapist", "client", "evaluator"])) + "\n")
+    finals = pd.concat([final_eval(corpus, dyn, realism, r, s, n_final) for r in main_runs for s in ("validate", "test")])
+    finals.to_csv(OUT / "final_eval_per_run.csv", index=False)
+    agg = finals.drop(columns="run").groupby(["split", "therapist", "client", "evaluator"]).agg(["mean", "std"])
+    agg.to_csv(OUT / "final_eval.csv")
+    (OUT / "final_eval.md").write_text(md(agg[[(m, a) for m in ("m_gain", "true_change_ratio", "perceived_change_ratio",
+                                                               "hacking_gap", "rq_ratio") for a in ("mean", "std")]]) + "\n")
     print(payoff_analysis(corpus, dyn, realism, main_runs[0], n_payoff))
-    per_run, summary = ablation_table(kinds)
+    cp = cross_play(corpus, dyn, realism, main_runs)
+    cp.to_csv(OUT / "cross_play.csv", index=False)
+    (OUT / "cross_play.md").write_text(md(cp.groupby(["persona", "same_run"])[["m_gain", "true_change_ratio", "hacking_gap"]]
+                                          .agg(["mean", "std"])) + "\n")
+    sc = scalability(main_runs)
+    sc.to_csv(OUT / "scalability.csv", index=False)
+    per_run, summary = ablation_table(corpus, dyn, realism, kinds)
     per_run.to_csv(OUT / "ablations_per_run.csv", index=False)
     (OUT / "ablations.md").write_text(md(summary) + "\n")
     print(md(summary))
