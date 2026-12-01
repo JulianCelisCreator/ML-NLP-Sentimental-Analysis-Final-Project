@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Final MI-Arena experiment grid: 3 main seeds + 5 ablations x 2 seeds, 3 runs in parallel (2 CPU threads each).
+# Final LUMA experiment grid: 3 main seeds + 5 ablations x 2 seeds, 3 runs in parallel (2 CPU threads each).
 # Resumable: a run whose runs/train/<name>/done.json exists is skipped.
 #   nohup scripts/run_final_grid.sh > runs/final_grid.log 2>&1 &
 set -u

@@ -1,4 +1,4 @@
-"""Comprehensive evaluation of MI-Arena runs.
+"""Comprehensive evaluation of LUMA runs.
 
 Reads ``runs/train/<run>/{log,eval}.csv`` and the checkpoints, and writes ``runs/evaluation/``:
 

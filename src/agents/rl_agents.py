@@ -1,4 +1,4 @@
-"""The three learning agents of MI-Arena (deep learning + reinforcement learning each).
+"""The three learning agents of LUMA (deep learning + reinforcement learning each).
 
 * DQNTherapist     Double DQN with experience replay and a target network (W3) over the 8 MI acts. It observes
                    the perceived dialogue state compressed by the W4 autoencoder (16-d), or the raw 89-d state in

@@ -1,4 +1,4 @@
-# MI-Arena — plan for the in-person presentation (30 min) and the video (5–10 min)
+# LUMA — plan for the in-person presentation (30 min) and the video (5–10 min)
 
 Speakers: **X** = Xiomara Salome Arias Arias, **J** = Julian David Celis Giraldo, **A** = Alejandro Gomez Moyano.
 Slides: English deck https://claude.ai/artifact/6FGoDJFUJt4PdbEeZCS9QT, Spanish copy https://claude.ai/artifact/GjJn8xKwbmRk5272c18Wot

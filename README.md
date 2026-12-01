@@ -1,4 +1,6 @@
-# MI-Arena — a multi-agent learning system for motivational-interviewing dialogue
+# LUMA — Language Understanding for Motivational Assessment
+
+A multi-agent learning system for motivational-interviewing dialogue.
 
 Team 4 — Final Project, Machine Learning 2026-III, Universidad Distrital Francisco José de Caldas
 (Prof. Carlos A. Sierra). Xiomara Salome Arias Arias · Julian David Celis Giraldo · Alejandro Gomez Moyano.
@@ -21,7 +23,7 @@ Presentation and video plan: [`report/presentation_and_video_plan.md`](report/pr
 
 ## How each workshop is used
 
-| Workshop | In MI-Arena |
+| Workshop | In LUMA |
 |---|---|
 | W1 baselines | Random, OARS-script, heuristic-MI and behaviour-cloned therapists; coherent, replay and stubborn clients; frozen evaluator (`src/agents/baselines.py`) |
 | W2 deep learning | RoBERTa sentence vectors; the client-dynamics model that drives the hidden motivation (`src/pretrain.py`) |

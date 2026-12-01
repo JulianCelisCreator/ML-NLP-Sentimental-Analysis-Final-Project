@@ -9,7 +9,7 @@ Figure 1 shows one turn of a simulated session. The environment owns:
 
 The three agents interact only through actions and observations.
 
-![Figure 1. One MI-Arena turn: three moves, two states. The therapist sees the perceived state, built from the evaluator's outputs. The client's hidden motivation evolves with the world state, built from fixed reference probabilities.](figures/architecture.png)
+![Figure 1. One LUMA turn: three moves, two states. The therapist sees the perceived state, built from the evaluator's outputs. The client's hidden motivation evolves with the world state, built from fixed reference probabilities.](figures/architecture.png)
 
 | | Therapist | Client (×2 personas) | Evaluator |
 |---|---|---|---|
@@ -126,9 +126,9 @@ cooperative PPO, adversarial PPO) with common random numbers. Each configuration
 Each workshop contributes a working component, not just a citation. Table 1b lists what was reused, what it does in the
 arena, and how well it works.
 
-**Table 1b.** Workshop components in MI-Arena. Phase 1 metrics are on the validation exchanges (734).
+**Table 1b.** Workshop components in LUMA. Phase 1 metrics are on the validation exchanges (734).
 
-| Workshop | Component in MI-Arena | Role | Phase 1 result |
+| Workshop | Component in LUMA | Role | Phase 1 result |
 |---|---|---|---|
 | W1 classical baselines | random, OARS-script, heuristic-MI and behaviour-cloned therapists; coherent, replay and stubborn clients; frozen, abstaining and oracle evaluators | the reference every learned agent must beat; the behaviour-cloned therapist is a logistic regression on the dialogue state | behaviour cloning: act accuracy 0.35 against 0.29 for the majority class |
 | W2 deep learning and transformers | RoBERTa sentence vectors for all 9,699 utterances; the client-dynamics MLP | retrieval of sentences; the hidden motivation and the coherent client | dynamics log-loss 0.827, against 0.863 for the prior and 0.855 for an act-only table |

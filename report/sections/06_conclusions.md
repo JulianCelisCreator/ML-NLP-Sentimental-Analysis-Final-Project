@@ -2,7 +2,7 @@
 
 ### 9.1 What we found
 
-MI-Arena turns motivational-interviewing counselling into a game between three learning agents, built entirely from
+LUMA turns motivational-interviewing counselling into a game between three learning agents, built entirely from
 real, expert-labelled AnnoMI sentences. Because every sentence carries an expert label, the environment can always
 compare what the agents believe with what is true. This made the main findings measurable.
 

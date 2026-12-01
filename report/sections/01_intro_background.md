@@ -31,7 +31,7 @@ Each party's best behaviour depends on the others':
 Our team's capstone assignment is a *multi-agent dialogue system* with a user simulator, a dialogue agent and an
 evaluator. All three must learn, and the system must integrate the six workshops of the course.
 
-**MI-Arena** instantiates it on the AnnoMI corpus of expert-annotated MI sessions (Wu et al., 2022a; 2023):
+**LUMA** (Language Understanding for Motivational Assessment) instantiates it on the AnnoMI corpus of expert-annotated MI sessions (Wu et al., 2022a; 2023):
 1. **A therapist agent** chooses one of eight MI acts per turn with Double DQN (van Hasselt et al., 2016). The act is
    realised as a real AnnoMI therapist sentence by retrieval.
 2. **Two client agents**, one cooperative and one adversarial, choose among real AnnoMI client sentences with PPO
@@ -58,7 +58,7 @@ language unless something anchors them, which is what our realism discriminator 
 - on AnnoMI, forecasting of therapist actions (Wu et al., 2022b) and transformer and multimodal classifiers of
   client talk type (Wu et al., 2023; Hossain et al., 2024).
 
-These systems are evaluators only. MI-Arena places such an evaluator *inside* a learning loop, where its errors have
+These systems are evaluators only. LUMA places such an evaluator *inside* a learning loop, where its errors have
 consequences.
 
 **Multi-agent RL.** Markov (stochastic) games formalise several agents acting in a shared environment (Shapley, 1953;
@@ -93,7 +93,7 @@ A **stochastic game** is defined by:
 - a transition function;
 - one reward function per agent.
 
-MI-Arena is a turn-based stochastic game with partial observability:
+LUMA is a turn-based stochastic game with partial observability:
 - the therapist observes a *perceived* dialogue state;
 - the client additionally observes its own hidden motivation;
 - the evaluator observes the sentence representation.

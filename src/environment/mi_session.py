@@ -1,4 +1,4 @@
-"""MI-Arena session environment: one motivational-interviewing session, three agents, turn by turn.
+"""LUMA session environment: one motivational-interviewing session, three agents, turn by turn.
 
 A turn has three moves, each owned by one agent:
 

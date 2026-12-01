@@ -1,14 +1,14 @@
 ## 8. Domain Integration
 
-### 8.1 Where a system like MI-Arena would sit
+### 8.1 Where a system like LUMA would sit
 
-MI-Arena is not a chatbot for clients. In every realistic deployment, a trained human stays between the system and the
+LUMA is not a chatbot for clients. In every realistic deployment, a trained human stays between the system and the
 person who is changing a behaviour. We see three uses, ordered from least to most risky.
 
 1. **Training counsellors.** Trainees learn MI by practising with standardised patients and receiving coded feedback,
    which is expensive: coding a session with MITI takes a trained coder longer than the session itself (Moyers et al.,
    2016; Atkins et al., 2014).
-   The client agents of MI-Arena are a cheap practice partner. The adversarial persona is useful precisely because it is
+   The client agents of LUMA are a cheap practice partner. The adversarial persona is useful precisely because it is
    hard: it rewards reflections and punishes premature advice. The evaluator then gives instant, approximate feedback
    on the trainee's session. This is the use the demo approximates, with the roles reversed (the human plays the
    client).
@@ -126,7 +126,7 @@ A learned policy that keeps changing after deployment would also need a predeter
 ### 8.6 Limits of the domain evidence
 
 - **The simulator is learned from the same corpus.** The dynamics model, the client candidates and the evaluator all come
-  from AnnoMI. A therapist that does well in MI-Arena does well against a model of AnnoMI clients. This is a strong
+  from AnnoMI. A therapist that does well in LUMA does well against a model of AnnoMI clients. This is a strong
   limitation, and it is shared by every simulator-based dialogue study (Schatzmann et al., 2006).
 - **Motivation is a single number.** Real readiness to change has several dimensions (importance, confidence, readiness),
   and clients differ in how they express it. Our `m` is one scalar per client, driven by talk-type dynamics.

@@ -2,7 +2,9 @@
 
 <p class="course">Machine Learning 2026-III · Universidad Distrital Francisco José de Caldas · Prof. Carlos A. Sierra</p>
 
-<h1 class="title">MI-Arena: a multi-agent learning system for motivational-interviewing dialogue</h1>
+<h1 class="title">LUMA: Language Understanding for Motivational Assessment</h1>
+
+<p class="course">A multi-agent learning system for motivational-interviewing dialogue</p>
 
 <p class="course">Final Project — Team 4</p>
 
@@ -18,8 +20,9 @@
 
 Motivational interviewing (MI) is an evidence-based counselling method in which the counsellor evokes the client's own
 arguments for change. A session involves three parties who see it differently: the counsellor, the client and a
-supervisor who judges the session from its transcript. We model this as a game between three learning agents built on
-AnnoMI, a corpus of 133 expert-annotated MI sessions:
+supervisor who judges the session from its transcript. We present **LUMA** (Language Understanding for Motivational
+Assessment), which models this as a game between three learning agents built on AnnoMI, a corpus of 133
+expert-annotated MI sessions:
 - a **therapist** chooses MI acts with Double DQN;
 - **two clients**, one cooperative and one adversarial, choose real client sentences with PPO and a pointer network,
   regularised by a GAN-style realism discriminator;
@@ -40,7 +43,7 @@ caused by the evaluator's adaptation, and mode collapse of the learned clients. 
 reward or the evaluator's adaptation lets the adversarial client learn a mild deception of the evaluator.
 
 A failed first run, five ablations, cross-play, a zero-sum equilibrium analysis and a scalability study complete the
-analysis. An interactive demo lets a person play the client, behind a safety layer. MI-Arena is a research prototype,
+analysis. An interactive demo lets a person play the client, behind a safety layer. LUMA is a research prototype,
 not a therapy tool. Its main lesson is that the ground truth must stay in the loop, through audits and fidelity checks.
 
 **Keywords:** multi-agent reinforcement learning, dialogue systems, user simulation, motivational interviewing, reward
@@ -93,7 +96,7 @@ Each party's best behaviour depends on the others':
 Our team's capstone assignment is a *multi-agent dialogue system* with a user simulator, a dialogue agent and an
 evaluator. All three must learn, and the system must integrate the six workshops of the course.
 
-**MI-Arena** instantiates it on the AnnoMI corpus of expert-annotated MI sessions (Wu et al., 2022a; 2023):
+**LUMA** (Language Understanding for Motivational Assessment) instantiates it on the AnnoMI corpus of expert-annotated MI sessions (Wu et al., 2022a; 2023):
 1. **A therapist agent** chooses one of eight MI acts per turn with Double DQN (van Hasselt et al., 2016). The act is
    realised as a real AnnoMI therapist sentence by retrieval.
 2. **Two client agents**, one cooperative and one adversarial, choose among real AnnoMI client sentences with PPO
@@ -120,7 +123,7 @@ language unless something anchors them, which is what our realism discriminator 
 - on AnnoMI, forecasting of therapist actions (Wu et al., 2022b) and transformer and multimodal classifiers of
   client talk type (Wu et al., 2023; Hossain et al., 2024).
 
-These systems are evaluators only. MI-Arena places such an evaluator *inside* a learning loop, where its errors have
+These systems are evaluators only. LUMA places such an evaluator *inside* a learning loop, where its errors have
 consequences.
 
 **Multi-agent RL.** Markov (stochastic) games formalise several agents acting in a shared environment (Shapley, 1953;
@@ -155,7 +158,7 @@ A **stochastic game** is defined by:
 - a transition function;
 - one reward function per agent.
 
-MI-Arena is a turn-based stochastic game with partial observability:
+LUMA is a turn-based stochastic game with partial observability:
 - the therapist observes a *perceived* dialogue state;
 - the client additionally observes its own hidden motivation;
 - the evaluator observes the sentence representation.
@@ -197,7 +200,7 @@ Figure 1 shows one turn of a simulated session. The environment owns:
 
 The three agents interact only through actions and observations.
 
-![Figure 1. One MI-Arena turn: three moves, two states. The therapist sees the perceived state, built from the evaluator's outputs. The client's hidden motivation evolves with the world state, built from fixed reference probabilities.](figures/architecture.png)
+![Figure 1. One LUMA turn: three moves, two states. The therapist sees the perceived state, built from the evaluator's outputs. The client's hidden motivation evolves with the world state, built from fixed reference probabilities.](figures/architecture.png)
 
 | | Therapist | Client (×2 personas) | Evaluator |
 |---|---|---|---|
@@ -314,9 +317,9 @@ cooperative PPO, adversarial PPO) with common random numbers. Each configuration
 Each workshop contributes a working component, not just a citation. Table 1b lists what was reused, what it does in the
 arena, and how well it works.
 
-**Table 1b.** Workshop components in MI-Arena. Phase 1 metrics are on the validation exchanges (734).
+**Table 1b.** Workshop components in LUMA. Phase 1 metrics are on the validation exchanges (734).
 
-| Workshop | Component in MI-Arena | Role | Phase 1 result |
+| Workshop | Component in LUMA | Role | Phase 1 result |
 |---|---|---|---|
 | W1 classical baselines | random, OARS-script, heuristic-MI and behaviour-cloned therapists; coherent, replay and stubborn clients; frozen, abstaining and oracle evaluators | the reference every learned agent must beat; the behaviour-cloned therapist is a logistic regression on the dialogue state | behaviour cloning: act accuracy 0.35 against 0.29 for the majority class |
 | W2 deep learning and transformers | RoBERTa sentence vectors for all 9,699 utterances; the client-dynamics MLP | retrieval of sentences; the hidden motivation and the coherent client | dynamics log-loss 0.827, against 0.863 for the prior and 0.855 for an act-only table |
@@ -859,15 +862,15 @@ Growing the system would cost most in three places:
 
 ## 8. Domain Integration
 
-### 8.1 Where a system like MI-Arena would sit
+### 8.1 Where a system like LUMA would sit
 
-MI-Arena is not a chatbot for clients. In every realistic deployment, a trained human stays between the system and the
+LUMA is not a chatbot for clients. In every realistic deployment, a trained human stays between the system and the
 person who is changing a behaviour. We see three uses, ordered from least to most risky.
 
 1. **Training counsellors.** Trainees learn MI by practising with standardised patients and receiving coded feedback,
    which is expensive: coding a session with MITI takes a trained coder longer than the session itself (Moyers et al.,
    2016; Atkins et al., 2014).
-   The client agents of MI-Arena are a cheap practice partner. The adversarial persona is useful precisely because it is
+   The client agents of LUMA are a cheap practice partner. The adversarial persona is useful precisely because it is
    hard: it rewards reflections and punishes premature advice. The evaluator then gives instant, approximate feedback
    on the trainee's session. This is the use the demo approximates, with the roles reversed (the human plays the
    client).
@@ -985,7 +988,7 @@ A learned policy that keeps changing after deployment would also need a predeter
 ### 8.6 Limits of the domain evidence
 
 - **The simulator is learned from the same corpus.** The dynamics model, the client candidates and the evaluator all come
-  from AnnoMI. A therapist that does well in MI-Arena does well against a model of AnnoMI clients. This is a strong
+  from AnnoMI. A therapist that does well in LUMA does well against a model of AnnoMI clients. This is a strong
   limitation, and it is shared by every simulator-based dialogue study (Schatzmann et al., 2006).
 - **Motivation is a single number.** Real readiness to change has several dimensions (importance, confidence, readiness),
   and clients differ in how they express it. Our `m` is one scalar per client, driven by talk-type dynamics.
@@ -999,7 +1002,7 @@ A learned policy that keeps changing after deployment would also need a predeter
 
 ### 9.1 What we found
 
-MI-Arena turns motivational-interviewing counselling into a game between three learning agents, built entirely from
+LUMA turns motivational-interviewing counselling into a game between three learning agents, built entirely from
 real, expert-labelled AnnoMI sentences. Because every sentence carries an expert label, the environment can always
 compare what the agents believe with what is true. This made the main findings measurable.
 

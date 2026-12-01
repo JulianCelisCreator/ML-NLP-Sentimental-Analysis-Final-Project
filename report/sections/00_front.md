@@ -2,7 +2,9 @@
 
 <p class="course">Machine Learning 2026-III · Universidad Distrital Francisco José de Caldas · Prof. Carlos A. Sierra</p>
 
-<h1 class="title">MI-Arena: a multi-agent learning system for motivational-interviewing dialogue</h1>
+<h1 class="title">LUMA: Language Understanding for Motivational Assessment</h1>
+
+<p class="course">A multi-agent learning system for motivational-interviewing dialogue</p>
 
 <p class="course">Final Project — Team 4</p>
 
@@ -18,8 +20,9 @@
 
 Motivational interviewing (MI) is an evidence-based counselling method in which the counsellor evokes the client's own
 arguments for change. A session involves three parties who see it differently: the counsellor, the client and a
-supervisor who judges the session from its transcript. We model this as a game between three learning agents built on
-AnnoMI, a corpus of 133 expert-annotated MI sessions:
+supervisor who judges the session from its transcript. We present **LUMA** (Language Understanding for Motivational
+Assessment), which models this as a game between three learning agents built on AnnoMI, a corpus of 133
+expert-annotated MI sessions:
 - a **therapist** chooses MI acts with Double DQN;
 - **two clients**, one cooperative and one adversarial, choose real client sentences with PPO and a pointer network,
   regularised by a GAN-style realism discriminator;
@@ -40,7 +43,7 @@ caused by the evaluator's adaptation, and mode collapse of the learned clients. 
 reward or the evaluator's adaptation lets the adversarial client learn a mild deception of the evaluator.
 
 A failed first run, five ablations, cross-play, a zero-sum equilibrium analysis and a scalability study complete the
-analysis. An interactive demo lets a person play the client, behind a safety layer. MI-Arena is a research prototype,
+analysis. An interactive demo lets a person play the client, behind a safety layer. LUMA is a research prototype,
 not a therapy tool. Its main lesson is that the ground truth must stay in the loop, through audits and fidelity checks.
 
 **Keywords:** multi-agent reinforcement learning, dialogue systems, user simulation, motivational interviewing, reward

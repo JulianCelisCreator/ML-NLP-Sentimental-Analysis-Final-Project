@@ -1,7 +1,7 @@
 [project]
-name = "mi-arena"
+name = "luma"
 version = "0.1.0"
-description = "Team 4 — Final Project: MI-Arena, a multi-agent learning system for motivational-interviewing dialogue. Machine Learning 2026-III, Universidad Distrital."
+description = "Team 4 — Final Project: LUMA, a multi-agent learning system for motivational-interviewing dialogue. Machine Learning 2026-III, Universidad Distrital."
 authors = [
     {name = "JulianCelisCreator"}
 ]

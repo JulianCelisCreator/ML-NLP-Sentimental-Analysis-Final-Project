@@ -99,7 +99,7 @@ def training_gif() -> None:
             ax.set(xlim=(0, 10600), ylim=(-0.2, 0.75) if m == "m_gain" else (-0.2, 0.6), title=title,
                    xlabel="training episode")
         axes[0].legend(fontsize=8, loc="lower right")
-        fig.suptitle(f"MI-Arena training, mean of 3 seeds · episode {eps[k]:,}", color=INK, weight="bold")
+        fig.suptitle(f"LUMA training, mean of 3 seeds · episode {eps[k]:,}", color=INK, weight="bold")
 
     anim = FuncAnimation(fig, draw, frames=len(eps), interval=600)
     anim.save(OUT / "training_curves.gif", writer=PillowWriter(fps=2), dpi=80, savefig_kwargs={"facecolor": PAPER})

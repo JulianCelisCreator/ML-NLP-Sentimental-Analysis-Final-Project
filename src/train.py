@@ -1,4 +1,4 @@
-"""Multi-agent training loop of MI-Arena (phases 2-5 of the design).
+"""Multi-agent training loop of LUMA (phases 2-5 of the design).
 
     phase 2  therapist (DQN) learns against scripted clients (coherent / stubborn) and the frozen W6 evaluator
     phase 3  co-training: therapist and client (PPO) learn in alternating blocks, evaluator frozen

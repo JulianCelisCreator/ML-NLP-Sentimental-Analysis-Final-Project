@@ -16,7 +16,7 @@ OUT = SRC.with_suffix(".pdf")
 CSS = """
 @page { size: A4; margin: 2.1cm 2cm 2.2cm 2cm;
         @bottom-center { content: counter(page); font-size: 9pt; color: #555; }
-        @top-right { content: "Team 4 — Final Project: MI-Arena"; font-size: 8pt; color: #777; } }
+        @top-right { content: "Team 4 — Final Project: LUMA"; font-size: 8pt; color: #777; } }
 @page :first { @top-right { content: none; } @bottom-center { content: none; } }
 body { font-family: "DejaVu Serif", "Liberation Serif", serif; font-size: 10.4pt; line-height: 1.42; color: #111;
        text-align: justify; hyphens: auto; }

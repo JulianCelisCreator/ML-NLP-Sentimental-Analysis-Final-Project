@@ -1,4 +1,4 @@
-"""MI-Arena interactive demo: a human plays the client; the trained therapist and evaluator agents respond.
+"""LUMA interactive demo: a human plays the client; the trained therapist and evaluator agents respond.
 
     poetry install --with demo
     .venv/bin/python -m src.demo.app            # opens http://127.0.0.1:7860 (local only, no external API)
@@ -39,7 +39,7 @@ HELP = ("**This demo has stopped.** It looks like you may be going through somet
         "prototype, not a counsellor. Please talk to someone now:\n\n"
         "- Colombia: **Línea 192, opción 4** (Ministerio de Salud) · Bogotá: **Línea 106** · Emergencies: **123**\n"
         "- Elsewhere: your local emergency number or a crisis line.")
-DISCLAIMER = ("**MI-Arena demo — research prototype (Machine Learning 2026-III, Universidad Distrital).** You play a client "
+DISCLAIMER = ("**LUMA demo — research prototype (Machine Learning 2026-III, Universidad Distrital).** You play a client "
               "talking about a behaviour change (drinking, smoking, exercise…). The therapist's replies are real sentences "
               "from the AnnoMI corpus chosen by a reinforcement-learning agent; it is **not therapy**. English only. "
               "Nothing leaves this computer.")
@@ -186,7 +186,7 @@ def respond(message, history, s):
 
 
 def build() -> gr.Blocks:
-    with gr.Blocks(title="MI-Arena demo") as demo:
+    with gr.Blocks(title="LUMA demo") as demo:
         gr.Markdown(DISCLAIMER)
         state = gr.State(None)
         with gr.Row():

@@ -1,4 +1,4 @@
-# MI-Arena — video script (about 8 minutes)
+# LUMA — video script (about 8 minutes)
 
 Speakers: **X** = Xiomara, **J** = Julian, **A** = Alejandro. About 1,050 words of narration at a calm pace
 (130 words per minute). Assets:
@@ -21,13 +21,13 @@ cut on the scene boundaries below.
 >
 > A session has three parties who see it differently: the counsellor, the client, and a supervisor who only reads the
 > transcript. Each one's best behaviour depends on the others. That makes it a multi-agent problem, and that is what we
-> built: MI-Arena.
+> built: LUMA.
 
 ## Scene 2 · 0:40–1:50 · The system (J)
 
 **On screen:** `report/figures/architecture.png`; highlight each box in turn while speaking (zoom in the editor).
 
-> MI-Arena uses AnnoMI, a corpus of 133 real counselling sessions labelled by experts. Every sentence in our simulation
+> LUMA uses AnnoMI, a corpus of 133 real counselling sessions labelled by experts. Every sentence in our simulation
 > is a real sentence from that corpus, so the environment always knows the expert label, while the agents only see
 > vectors.
 >
@@ -104,7 +104,7 @@ equilibrium is a saddle point"; then `report/figures/dynamics.png`.
 
 **On screen:** the conclusions slide.
 
-> MI-Arena shows two lessons that a single-agent study would hide. An agent rewarded through another agent's eyes
+> LUMA shows two lessons that a single-agent study would hide. An agent rewarded through another agent's eyes
 > inherits its errors, and an agent trained in a learned simulator will exploit it. In counselling, both have a human
 > cost. Our answer is to keep the ground truth in the loop: audits for the evaluator, and fidelity checks for the
 > therapist. Thank you.
