@@ -150,10 +150,11 @@ talk type, length) and the context, so the action set can change from turn to tu
   change talk although the expert label is neutral. It is also rewarded when the therapist's MI acts fail to raise its
   motivation.
 
-**Realism constraint (W5).** A GAN-style discriminator is trained to tell real AnnoMI client turns from simulated ones,
-using the (therapist act, client talk type, utterance embedding) triples of the previous turns. Its log-probability of
-"real" is added to every client's reward, in the spirit of adversarial imitation learning. This keeps both personas
-human-like and stops degenerate strategies such as always answering "Mm-hmm".
+**Realism constraint (W5).** A GAN-style discriminator over (dialogue state, therapist act, client reply) is trained in
+phase 1 to tell real AnnoMI replies from a client that replies at random (validation AUC 0.66); it is kept fixed afterwards.
+`0.2 · log D(real)` is added to every client's reward, in the spirit of adversarial imitation learning. It was meant to
+stop degenerate strategies; because it judges one reply at a time and every reply is a real sentence, it did not prevent
+the clients' collapse to a single talk type (Section 10), although it did limit the adversarial client's deception.
 
 **Learning.** PPO (clip 0.2, GAE λ = 0.95). One pointer-network agent **per persona**: a single shared network collapsed
 to "always sustain" for both personas in the first run (Section 10).

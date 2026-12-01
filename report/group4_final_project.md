@@ -1202,7 +1202,7 @@ Topic: weight loss. Motivation 0.30 → 1.00; true change ratio 0.00, perceived 
 
 ## Appendix D. Workshop 1 baseline grid
 
-Every scripted therapist with every scripted client and evaluator, 100 training-pool sessions each, with common random numbers (`python -m src.rollout`).
+Every scripted therapist with every scripted client and evaluator, 100 validation-pool sessions each, with common random numbers (`python -m src.rollout`).
 
 | therapist | client | evaluator | m_gain | true ratio | perceived | gap | R:Q | eval. acc. | abstain |
 |---|---|---|---|---|---|---|---|---|---|

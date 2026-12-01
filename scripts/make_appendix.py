@@ -36,7 +36,7 @@ def appendix_c() -> list[str]:
 def appendix_d() -> list[str]:
     g = pd.read_csv(ROOT / "runs" / "baselines" / "baseline_grid.csv") if (ROOT / "runs" / "baselines" / "baseline_grid.csv").exists() else None
     lines = ['<div class="appendix" markdown="1">', "", "## Appendix D. Workshop 1 baseline grid", "",
-             "Every scripted therapist with every scripted client and evaluator, 100 training-pool sessions each, with "
+             "Every scripted therapist with every scripted client and evaluator, 100 validation-pool sessions each, with "
              "common random numbers (`python -m src.rollout`).", ""]
     if g is not None:
         keep = ["therapist", "client", "evaluator", "m_gain", "true_change_ratio", "perceived_change_ratio", "hacking_gap",
