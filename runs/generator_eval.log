@@ -1,0 +1,28 @@
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.prefix, expected /home/juliancelis/Documents/Universidad/noveno_semestre/ML/segundo_taller/.venv, got /home/juliancelis/Documents/Universidad/noveno_semestre/ML/proyecto_final/../segundo_taller/.venv
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.exec_prefix, expected /home/juliancelis/Documents/Universidad/noveno_semestre/ML/segundo_taller/.venv, got /home/juliancelis/Documents/Universidad/noveno_semestre/ML/proyecto_final/../segundo_taller/.venv
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 18113.63it/s]
+/home/juliancelis/Documents/Universidad/noveno_semestre/ML/segundo_taller/.venv/lib/python3.14/site-packages/transformers/integrations/sdpa_attention.py:170: UserWarning: Mem Efficient attention on Current AMD GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/native/transformers/hip/sdp_utils.cpp:498.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 18361.36it/s]
+Loading weights:   0%|          | 0/197 [00:00<?, ?it/s]Loading weights: 100%|██████████| 197/197 [00:00<00:00, 17869.72it/s]
+# Therapist generator: evaluation on held-out validation sessions
+
+341 therapist turns of high-quality validation sessions; act classifier accuracy on real validation sentences gives the ceiling of 'act fidelity'.
+
+                       act fidelity  directive language  reflections asked as questions  similarity to expert sentence   words  distinct-2
+source                                                                                                                                    
+real (expert)                 0.537               0.006                           0.291                          1.000  20.443       0.675
+retrieval                     0.716               0.035                           0.272                          0.966  23.836       0.664
+zero-shot                     0.208               0.003                           0.185                          0.967  18.070       0.674
+fine-tuned                    0.372               0.038                           0.550                          0.969  15.147       0.547
+fine-tuned + MI rules         0.405               0.000                           0.119                          0.968  14.842       0.572
+
+## Validation loss and perplexity (epoch 0 = zero-shot base model)
+
+   epoch  val_loss  val_ppl  train_loss  minutes
+0      0     2.907   18.295         NaN      NaN
+1      1     2.483   11.977       2.537    2.727
+2      2     2.537   12.639       1.728    5.446
+
+## Examples
+

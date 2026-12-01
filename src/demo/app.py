@@ -10,8 +10,10 @@ Pipeline for every message the user types:
     2. perception (W2/W6): roberta-base sentence vector + the Workshop 6 talk-type classifier, with the evaluator agent's
        adapted head when a trained run is available;
     3. dialogue state (the same 89-d layout the agents were trained on), compressed by the W4 autoencoder;
-    4. the therapist agent (DQN) picks an MI act; the environment's retrieval turns it into a real AnnoMI therapist
-       sentence whose preceding client turn is closest to what the user wrote.
+    4. the therapist agent (DQN) picks an MI act;
+    5. the W2 transformer generator (Qwen2.5-0.5B-Instruct fine-tuned on AnnoMI, src/generator/) writes the sentence for
+       that act from the dialogue so far; alternatively, retrieval picks the real AnnoMI therapist sentence of that act
+       whose preceding client turn is closest to what the user wrote.
 
 Research prototype for a university course: it is not therapy and must not be used with real clients.
 """
@@ -42,8 +44,9 @@ HELP = ("**This demo has stopped.** It looks like you may be going through somet
         "- Colombia: **Línea 192, opción 4** (Ministerio de Salud) · Bogotá: **Línea 106** · Emergencies: **123**\n"
         "- Elsewhere: your local emergency number or a crisis line.")
 DISCLAIMER = ("**LUMA demo — research prototype (Machine Learning 2026-III, Universidad Distrital).** You play a client "
-              "talking about a behaviour change (drinking, smoking, exercise…). The therapist's replies are real sentences "
-              "from the AnnoMI corpus chosen by a reinforcement-learning agent; it is **not therapy**. English only. "
+              "talking about a behaviour change (drinking, smoking, exercise…). A reinforcement-learning agent chooses the "
+              "therapist's next move; a small language model fine-tuned on AnnoMI writes the sentence (or a real AnnoMI "
+              "sentence is retrieved). It can make mistakes and it is **not therapy**. English only. "
               "Nothing leaves this computer.")
 
 
@@ -74,6 +77,12 @@ class DemoEngine:
             self.therapist = HeuristicMITherapist()
             self.therapist_name = "heuristic MI baseline (no trained run found)"
         self.t_rows = np.flatnonzero(self.c.utt.interlocutor.eq("therapist").to_numpy() & (self.c.act_id >= 0))
+        try:   # W2 transformer that writes the therapist's sentence for the chosen act
+            from ..generator.model import TherapistGenerator
+            self.generator = TherapistGenerator(device="cpu", threads=4)
+        except Exception as err:   # no model available: the demo falls back to retrieval
+            print(f"generator not available ({err}); replies will be retrieved")
+            self.generator = None
         self.topics = ["any"] + sorted(set(self.c.topics_of("train")))
 
     # -------------------------------------------------------------- perception
@@ -88,6 +97,15 @@ class DemoEngine:
         pca = (self.c.pca.transform(emb) / np.sqrt(self.c.pca.explained_variance_[:1])).astype(np.float32)[0]
         unit = emb[0] / np.linalg.norm(emb[0])
         return probs, pca, unit
+
+    @torch.no_grad()
+    def sentence_pca(self, text: str) -> np.ndarray:
+        """PCA vector of a sentence, as the dialogue state stores it (used for generated therapist sentences)."""
+        enc = self.tok([normalize(text)], truncation=True, max_length=128, return_tensors="pt")
+        h = self.base(**enc).last_hidden_state
+        m = enc["attention_mask"].unsqueeze(-1).float()
+        emb = ((h * m).sum(1) / m.sum(1)).numpy()
+        return (self.c.pca.transform(emb) / np.sqrt(self.c.pca.explained_variance_[:1])).astype(np.float32)[0]
 
     # -------------------------------------------------------------- dialogue state (same layout as corpus.raw_state)
     def state(self, s: dict) -> np.ndarray:
@@ -128,22 +146,35 @@ ARENA = None   # arena_view.ArenaView, the "Watch the agents" tab
 def new_state(topic: str) -> dict:
     return {"topic": topic, "turn": 0, "act_counts": np.zeros(N_ACTS, dtype=np.float32),
             "talk_counts": np.zeros(N_TALK, dtype=np.float32), "last_t": None, "last_c": None, "last_act": None,
-            "last_probs": None, "used": set(), "trace": [], "stopped": False}
+            "last_probs": None, "used": set(), "trace": [], "stopped": False, "history": [], "mode": "generated"}
 
 
 def therapist_turn(s: dict, query_unit=None) -> str:
+    """The DQN chooses the act; the transformer writes the sentence (or the environment retrieves a real one)."""
     e = ENGINE
     act = e.choose_act(s)
-    row = e.realise(act, s["topic"], query_unit, s["used"])
-    s["used"].add(row)
+    text, how = None, "retrieved from AnnoMI"
+    if s.get("mode") == "generated" and e.generator is not None:
+        topic = s["topic"] if s["topic"] != "any" else "a behaviour change the client is considering"
+        text = e.generator.generate(ACTS[act], topic, s["history"])
+        if not text or CRISIS.search(text):   # empty or unsafe output: fall back to a real sentence
+            text = None
+        else:
+            how, s["last_t"] = f"generated ({e.generator.name})", e.sentence_pca(text)
+    if text is None:
+        row = e.realise(act, s["topic"], query_unit, s["used"])
+        s["used"].add(row)
+        text, s["last_t"] = e.c.utt.text[row], e.c.pca_emb[row]
     s["act_counts"][act] += 1
-    s["last_act"], s["last_t"] = act, e.c.pca_emb[row]
+    s["last_act"] = act
     s["acts"] = s.get("acts", []) + [ACTS[act]]
-    return f"**[{ACTS[act].replace('_', ' ')}]** {e.c.utt.text[row]}"
+    s["history"].append(("therapist", text))
+    return f"**[{ACTS[act].replace('_', ' ')}]** {text}\n\n<sub>{how}</sub>"
 
 
-def start(topic):
+def start(topic, mode):
     s = new_state(topic)
+    s["mode"] = "generated" if mode.startswith("Generated") else "retrieved"
     opening = therapist_turn(s)
     return [{"role": "assistant", "content": opening}], s, panel(s), plot(s)
 
@@ -175,6 +206,7 @@ def respond(message, history, s):
         s["stopped"] = True
         history.append({"role": "assistant", "content": HELP})
         return history, s, panel(s) + "\n\n**Session stopped by the safety layer.**", plot(s), ""
+    s["history"].append(("client", message))
     probs, pca, unit = ENGINE.perceive(message)
     label = TALK_TYPES[int(probs.argmax())]
     s["trace"].append({"text": message, "probs": probs, "label": label})
@@ -224,6 +256,8 @@ def build() -> gr.Blocks:
                 with gr.Column(scale=3):
                     topic = gr.Dropdown(ENGINE.topics, value="smoking cessation" if "smoking cessation" in ENGINE.topics else "any",
                                         label="Session topic")
+                    mode = gr.Radio(["Generated by the transformer (W2)", "Retrieved real AnnoMI sentence"],
+                                    value="Generated by the transformer (W2)", label="Therapist sentences")
                     begin = gr.Button("Start a new session", variant="primary")
                     chat = gr.Chatbot(height=480, label="Session")
                     box = gr.Textbox(placeholder="Type your reply as the client and press Enter", label="You (client)")
@@ -231,7 +265,7 @@ def build() -> gr.Blocks:
                     info = gr.Markdown("Press **Start a new session**.")
                     score = gr.LinePlot(x="turn", y="score", y_lim=[-1, 1], title="Your talk, turn by turn: change (+1) vs sustain (−1)",
                                         height=300)
-            begin.click(start, [topic], [chat, state, info, score])
+            begin.click(start, [topic, mode], [chat, state, info, score])
             box.submit(respond, [box, chat, state], [chat, state, info, score, box])
     return demo
 
