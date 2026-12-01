@@ -16,3 +16,6 @@ __pycache__/
 ## Claude Code config — local only
 .claude/
 CLAUDE.md
+
+## Release archives (uploaded to GitHub releases)
+/dist/

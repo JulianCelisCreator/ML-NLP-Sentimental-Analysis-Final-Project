@@ -1,7 +1,8 @@
 # MI-Arena — plan for the in-person presentation (30 min) and the video (5–10 min)
 
 Speakers: **X** = Xiomara Salome Arias Arias, **J** = Julian David Celis Giraldo, **A** = Alejandro Gomez Moyano.
-Numbers in [brackets] are filled from `runs/evaluation/` after the final grid finishes.
+Slides: English deck https://claude.ai/artifact/6FGoDJFUJt4PdbEeZCS9QT, Spanish copy https://claude.ai/artifact/GjJn8xKwbmRk5272c18Wot
+(same 23 slides and order). All numbers come from `runs/evaluation/`.
 
 ## Presentation (30 minutes, in person)
 
@@ -10,10 +11,10 @@ Numbers in [brackets] are filled from `runs/evaluation/` after the final grid fi
 | 0–3 | Hook and problem | X | Why counselling is multi-agent: counsellor, client and supervisor see different things. Change talk predicts outcome. | Title; "three parties, three views" |
 | 3–7 | From W1 to W6 | X | One sentiment model extended six ways; W6 talk-type classifier (macro-F1 0.59, human 0.72) becomes the evaluator. | Workshop timeline |
 | 7–12 | System design | J | Environment (real AnnoMI sentences, hidden motivation, world vs perceived state, ground truth); the three agents (DQN, 2 × PPO, bandit); how each workshop is used. | Architecture; agent table; workshop table |
-| 12–15 | **Live demo** | J | Gradio app: type as a client, watch labels, acts and the motivation chart; show the safety layer. | (switch to browser) |
-| 15–20 | Learning and strategies | A | Learning curves; the DQN therapist vs the W1 baselines [m gain, true ratio]; act mix and R:Q ratio as training goes on; what the therapist discovered. | Curves; strategy evolution; baseline table |
-| 20–24 | Multi-agent dynamics | A | Reward-hacking gap; the adversarial client's exploitation; the evaluator's arms race; payoff matrix and Nash mix; cross-play. | Gap figure; payoff + Nash; cross-play |
-| 24–27 | What failed and why | J | v1 run: shared client collapse, evaluator drift, therapist collapse; the v2 fixes; ablations [table]. | v1 failure; ablation table |
+| 12–15 | **Live demo** | J | Gradio app: type as a client, watch labels, acts and the motivation chart; show the safety layer. | demo (then switch to browser) |
+| 15–20 | Learning and strategies | A | Baselines; the failed v1 run; curves by phase; DQN +0.56 vs heuristic +0.46 (test); the open-question shortcut (R:Q 0.28) and why (confounding). | baselines, v1fail, curves, results, strategy |
+| 20–24 | Multi-agent dynamics | A | Client collapse; reward-hacking gap and the bandit's blind spot; saddle point (+0.43); robustness (oracle makes it worse), cross-play. | clients, gap, nash, robust |
+| 24–27 | Ablations | J | What each workshop contributes; linear Q is best (honest negative result); realism and audits limit deception. | ablations |
 | 27–30 | Domain, limits, conclusion | X | How it would fit MI training and supervision; limits (role-played data, English only, simulator); future work; take-away. | Domain slide; conclusion |
 
 Rules for the day:

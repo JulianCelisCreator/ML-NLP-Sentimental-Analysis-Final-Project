@@ -15,7 +15,8 @@ expert-annotated AnnoMI corpus:
 The environment always knows the **expert label** of every sentence, while the agents only see text vectors. That
 makes it possible to measure what the evaluator *perceives* against what is *true*, which is the reward-hacking gap.
 
-Design: [`docs/system_design.md`](docs/system_design.md). Final report: `report/group4_final_project.pdf`.
+Design: [`docs/system_design.md`](docs/system_design.md). Final report: [`report/group4_final_project.pdf`](report/group4_final_project.pdf).
+Presentation and video plan: [`report/presentation_and_video_plan.md`](report/presentation_and_video_plan.md).
 
 ## How each workshop is used
 
@@ -27,6 +28,31 @@ Design: [`docs/system_design.md`](docs/system_design.md). Final report: `report/
 | W4 autoencoders | 89 → 16 dialogue-state autoencoder, 33% lower error than PCA-16 |
 | W5 GANs | Realism discriminator whose log D(real) is part of the client's reward |
 | W6 medical | Workshop 6 talk-type evaluator, MITI-style fidelity shaping, safety layer of the demo |
+
+## Main results
+
+Test sessions (never used for training or model selection), frozen W6 evaluator, mean of three seeds × 50 sessions.
+
+| Therapist | Motivation gain, coherent client | Motivation gain, stubborn client | True change-talk ratio |
+|---|---|---|---|
+| **DQN, best on validation** | **+0.56** (±0.01) | **+0.53** | 0.86 |
+| Heuristic MI rules (W1) | +0.46 | +0.18 | **0.87** |
+| OARS script (W1) | +0.37 | +0.07 | 0.75 |
+| Behaviour cloning (W1) | +0.16 | +0.05 | 0.63 |
+| Random | +0.00 | +0.00 | 0.52 |
+
+What the analysis found (report, Sections 6–7):
+- **The therapist exploits the simulator.** It asks mostly open questions (R:Q 0.28), because the client dynamics learned
+  from AnnoMI reward them. Experts advise when clients are ready and reflect when they resist, and the model learned that
+  correlation.
+- **The evaluator sees change talk that is not there.** It perceives 24–29% change talk in sessions that contain none.
+  Audits reduce the gap by about a quarter, but the abstain bandit cannot catch confident errors.
+- **Multi-agent training is non-stationary.** The evaluator's adaptation degraded a frozen therapist, so the last
+  checkpoint is not the best one. The game on the true motivation gain has a saddle point (+0.43).
+- **The learned clients collapsed to one talk type each.** Without the realism reward or the evaluator's adaptation,
+  the adversarial client learned a mild deception of the evaluator.
+- **The first run failed.** Its three failures (shared client, evaluator drift, therapist collapse) and their fixes are
+  documented in `runs/train/arena_v1shared_s42`.
 
 ## Setup
 
@@ -53,6 +79,8 @@ python -m src.pretrain              # phase 1: dynamics (W2), autoencoder (W4), 
 python -m src.rollout               # W1 baseline grid -> runs/baselines/
 scripts/run_final_grid.sh           # 3 main seeds + 5 ablations x 2 seeds (phases 2-5) -> runs/train/, checkpoints/train/
 python -m src.evaluate              # figures and tables -> runs/evaluation/
+python -m src.evaluate game         # zero-sum game on the true motivation gain
+scripts/build_report.py             # report/group4_final_project.pdf (needs: poetry install --with report)
 python -m src.demo.app              # interactive demo on http://127.0.0.1:7860 (local only)
 ```
 
