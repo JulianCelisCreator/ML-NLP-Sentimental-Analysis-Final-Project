@@ -71,11 +71,13 @@ def appendix_e() -> list[str]:
 
 
 def appendix_f() -> list[str]:
-    lines = ['<div class="appendix" markdown="1">', "", "## Appendix F. Learning curves and strategies of the ablations", "",
-             "Same layout as Figures 2, 2b and 3: two seeds per ablation (one for v1).", ""]
+    lines = ['<div class="appendix" markdown="1">', "", "## Appendix F. Learning curves of the ablations", "",
+             "Same layout as Figure 2: two seeds per ablation (one for v1). The per-agent training curves "
+             "(`agent_curves_*.png`) and act distributions (`strategy_evolution_*.png`) of every ablation are in "
+             "`runs/evaluation/`.", ""]
     k = 6
     for kind, name in ABLATION_NAMES.items():
-        for what in ("learning_curves", "agent_curves", "strategy_evolution"):
+        for what in ("learning_curves",):   # per-agent curves and act distributions: runs/evaluation/
             if (ROOT / "report" / "figures" / f"{what}_{kind}.png").exists():
                 label = {"learning_curves": "validation curves", "agent_curves": "training curves of each agent",
                          "strategy_evolution": "act distribution and MITI indicators"}[what]

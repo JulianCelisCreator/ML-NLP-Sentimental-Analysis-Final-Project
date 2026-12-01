@@ -236,7 +236,7 @@ every run.
    evaluator learns, so the frozen-evaluator variant selects exactly the same therapist as the main run with the same
    seed. Its effect is only on the clients (point 3).
 
-The learning curves and act distributions of every ablation are in Appendix F.
+The learning curves of every ablation are in Appendix F; their act distributions and per-agent curves are in `runs/evaluation/`.
 
 ### 6.7 Qualitative analysis: reading the simulated sessions
 
@@ -294,3 +294,74 @@ each failure motivated one design change of the final system.
 A fourth bug was found before any full run. In the first implementation the evaluator's outputs entered the dialogue
 state that drives the client, so replacing the W6 evaluator with an oracle changed what the client *felt*: its true
 change ratio fell from 0.70 to 0.38. Separating the world state from the perceived state (Section 4.2) fixed it.
+
+### 6.9 Generating the therapist's words (W2)
+
+**Why the arena uses retrieval.** In every experiment above, the therapist's act is realised as a *real* AnnoMI sentence.
+This was a deliberate choice, not a shortcut:
+- every sentence then carries an **expert label**, which is what makes the true change ratio, the evaluator's accuracy
+  and the reward-hacking gap measurable;
+- a generated sentence has no expert label, so the gap could no longer be computed;
+- with 133 sessions, a generator trained from scratch would produce unreliable clinical text, and the safety of
+  generated counselling text is itself a research question.
+
+The cost is visible in the demo: retrieved sentences carry names and topics from other sessions (Section 6.7). For the
+interactive chat we therefore added a **generator**. The DQN still chooses the act (*what to do*), and a transformer
+writes the sentence for that act (*what to say*).
+
+**Model and data.** We fine-tuned Qwen2.5-0.5B-Instruct, a small pretrained instruction-tuned transformer (0.5 billion
+parameters, Apache 2.0 licence), on the therapist turns of the **high-quality** training sessions only. Each example
+contains:
+- a system instruction with the topic and the act to perform;
+- the last four utterances of the real session;
+- the expert's sentence as the target, with the loss computed on the target only.
+
+Transcripts were cleaned before training: stutters ("and-and"), fillers ("uh", "um") and cut-off fragments were
+removed. This left 1,571 training and 341 validation examples. Pre-training is what makes this small corpus sufficient:
+the model already knows English and conversation, and fine-tuning only teaches it the style of MI. Training took
+2.7 minutes per epoch on the GPU. We kept the epoch with the lowest validation loss:
+
+| | Validation loss | Perplexity |
+|---|---|---|
+| zero-shot base model | 2.91 | 18.3 |
+| fine-tuned, epoch 1 (kept) | **2.48** | **12.0** |
+| fine-tuned, epoch 2 | 2.54 | 12.6 |
+
+The second epoch already overfits (training loss 1.73, validation loss rising), as expected with 1,571 examples. A first
+attempt on the uncleaned transcripts overfitted from the second epoch too, and copied stutters and cut-off sentences.
+
+**MI rules at generation time.** Sampled sentences are checked against two MITI rules: a reflection is a statement,
+not a question, and no directive language ("you should", "you need to"). A sentence that breaks a rule is resampled, up
+to three more times. This is a simple form of constrained decoding by reranking.
+
+**Table 8.** 341 therapist turns of high-quality validation sessions; same act and same context for every source. *Act
+fidelity* is the share of sentences that an act classifier (logistic regression on frozen RoBERTa vectors, trained on
+real training sentences) assigns to the requested act. Its value on the experts' own sentences (0.54) is the practical
+ceiling, because many acts are only distinguishable in context.
+
+| Source | Act fidelity | Directive language | Reflections asked as questions | Words | Distinct-2 |
+|---|---|---|---|---|---|
+| expert's real sentence | 0.54 | 0.6% | 29% | 20.4 | 0.68 |
+| retrieval (another session, same act) | 0.72 | 3.5% | 27% | 23.8 | 0.66 |
+| zero-shot base model | 0.21 | 0.3% | 19% | 18.1 | 0.67 |
+| fine-tuned | 0.37 | 3.8% | 55% | 15.1 | 0.55 |
+| **fine-tuned + MI rules** | **0.41** | **0%** | **12%** | 14.8 | 0.57 |
+
+Retrieval scores highest on act fidelity because its sentences come from the same distribution the classifier was
+trained on; it is not more coherent in context.
+
+**What the numbers and the samples say.**
+- **Fine-tuning doubles act fidelity** over the zero-shot model (0.21 → 0.37), and the MI rules raise it further to
+  0.41. They also remove directive language and most question-shaped reflections.
+- **The zero-shot model is fluent but not MI.** It answers like a cheerful assistant ("Absolutely!", "Great news!") and
+  often gives unsolicited suggestions. The fine-tuned model sounds like a spoken counsellor ("So you're keeping out of
+  trouble…"), but it is less varied (distinct-2 0.57 against 0.68) and sometimes misreads the client's feeling; for
+  example, it answered "I really want to cut down for my kids" with "it sounds like you feel pretty frustrated".
+- **Coherence is better than retrieval.** Generated sentences no longer bring names, children's check-ups or other
+  topics from unrelated sessions, which was the main complaint about the chat.
+
+**Where it is used.** The generator is used only in the demo's chat, where a person plays the client. The arena,
+training and every result in Sections 6–7 keep retrieval, for the reasons above. A full study of a generative arena
+would need an evaluator for generated text and a safety review of every generated sentence, which is future work
+(Section 9.2). In the demo, a generated sentence that is empty or matches the safety layer's risk phrases is replaced by
+a retrieved one.

@@ -131,7 +131,7 @@ arena, and how well it works.
 | Workshop | Component in LUMA | Role | Phase 1 result |
 |---|---|---|---|
 | W1 classical baselines | random, OARS-script, heuristic-MI and behaviour-cloned therapists; coherent, replay and stubborn clients; frozen, abstaining and oracle evaluators | the reference every learned agent must beat; the behaviour-cloned therapist is a logistic regression on the dialogue state | behaviour cloning: act accuracy 0.35 against 0.29 for the majority class |
-| W2 deep learning and transformers | RoBERTa sentence vectors for all 9,699 utterances; the client-dynamics MLP | retrieval of sentences; the hidden motivation and the coherent client | dynamics log-loss 0.827, against 0.863 for the prior and 0.855 for an act-only table |
+| W2 deep learning and transformers | RoBERTa sentence vectors for all 9,699 utterances; the client-dynamics MLP; a fine-tuned Qwen2.5-0.5B generator | retrieval of sentences; the hidden motivation and the coherent client; the therapist's words in the demo chat | dynamics log-loss 0.827, against 0.863 for the prior and 0.855 for an act-only table; generator perplexity 18.3 → 12.0 (Section 6.9) |
 | W3 reinforcement learning | Double DQN, PPO with a pointer network, contextual bandit | the three learning algorithms | Sections 6–7 |
 | W4 autoencoders | 89 → 16 dialogue-state autoencoder | the therapist's and clients' state representation | reconstruction MSE 0.0075, against 0.0112 for PCA-16 and 0.077 for predicting zeros |
 | W5 GANs | realism discriminator over (state, act, response) | `0.2 · log D` in the client's reward, so that its replies stay human-like | AUC 0.66 against a random-reply client |
@@ -149,7 +149,9 @@ evaluator agent must learn to manage (Section 7.1).
 - `environment/`: pools, retrieval, state and the session environment.
 - `agents/`: networks, W1 baselines and the RL agents.
 - `pretrain.py`, `train.py`, `rollout.py`, `evaluate.py`.
-- `demo/app.py`: the Gradio demo.
+- `generator/`: the W2 transformer that writes the therapist's sentence for the demo chat (Section 6.9).
+- `demo/`: the Gradio demo, with a tab where the agents play a session and a tab where a person plays the client.
+- `tests/`: a pytest suite (retrieval, splits, environment invariants, safety layer, generator prompts).
 
 **Speed.** Training never runs a transformer: after the one-off cache (76 s on the GPU), an episode is a few hundred
 vector look-ups and small-MLP forward passes. The environment runs at about 1,200 turns per second. A full run (10,500

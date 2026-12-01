@@ -44,6 +44,9 @@ compare what the agents believe with what is true. This made the main findings m
   effect on later talk, would make the simulator harder to exploit.
 - **Perception randomisation.** Training the therapist with several evaluators, including noisy and perfect ones, should
   remove its dependence on one evaluator's errors (Section 7.5).
+- **A generative arena.** The demo's generator (Section 6.9) could replace retrieval in the arena itself, if an
+  evaluator for generated text and a safety check of every generated sentence were added; the reward-hacking gap would
+  then have to be measured against human coders instead of the corpus labels.
 - **Human evaluation.** MI experts should rate sessions produced by the agent and by the baselines with MITI, and
   counselling students should try the demo as a practice tool. This is the only way to know whether the simulator's
   outcome means anything for people.

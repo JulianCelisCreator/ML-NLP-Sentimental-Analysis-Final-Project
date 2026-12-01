@@ -322,7 +322,7 @@ arena, and how well it works.
 | Workshop | Component in LUMA | Role | Phase 1 result |
 |---|---|---|---|
 | W1 classical baselines | random, OARS-script, heuristic-MI and behaviour-cloned therapists; coherent, replay and stubborn clients; frozen, abstaining and oracle evaluators | the reference every learned agent must beat; the behaviour-cloned therapist is a logistic regression on the dialogue state | behaviour cloning: act accuracy 0.35 against 0.29 for the majority class |
-| W2 deep learning and transformers | RoBERTa sentence vectors for all 9,699 utterances; the client-dynamics MLP | retrieval of sentences; the hidden motivation and the coherent client | dynamics log-loss 0.827, against 0.863 for the prior and 0.855 for an act-only table |
+| W2 deep learning and transformers | RoBERTa sentence vectors for all 9,699 utterances; the client-dynamics MLP; a fine-tuned Qwen2.5-0.5B generator | retrieval of sentences; the hidden motivation and the coherent client; the therapist's words in the demo chat | dynamics log-loss 0.827, against 0.863 for the prior and 0.855 for an act-only table; generator perplexity 18.3 → 12.0 (Section 6.9) |
 | W3 reinforcement learning | Double DQN, PPO with a pointer network, contextual bandit | the three learning algorithms | Sections 6–7 |
 | W4 autoencoders | 89 → 16 dialogue-state autoencoder | the therapist's and clients' state representation | reconstruction MSE 0.0075, against 0.0112 for PCA-16 and 0.077 for predicting zeros |
 | W5 GANs | realism discriminator over (state, act, response) | `0.2 · log D` in the client's reward, so that its replies stay human-like | AUC 0.66 against a random-reply client |
@@ -340,7 +340,9 @@ evaluator agent must learn to manage (Section 7.1).
 - `environment/`: pools, retrieval, state and the session environment.
 - `agents/`: networks, W1 baselines and the RL agents.
 - `pretrain.py`, `train.py`, `rollout.py`, `evaluate.py`.
-- `demo/app.py`: the Gradio demo.
+- `generator/`: the W2 transformer that writes the therapist's sentence for the demo chat (Section 6.9).
+- `demo/`: the Gradio demo, with a tab where the agents play a session and a tab where a person plays the client.
+- `tests/`: a pytest suite (retrieval, splits, environment invariants, safety layer, generator prompts).
 
 **Speed.** Training never runs a transformer: after the one-off cache (76 s on the GPU), an episode is a few hundred
 vector look-ups and small-MLP forward passes. The environment runs at about 1,200 turns per second. A full run (10,500
@@ -597,7 +599,7 @@ every run.
    evaluator learns, so the frozen-evaluator variant selects exactly the same therapist as the main run with the same
    seed. Its effect is only on the clients (point 3).
 
-The learning curves and act distributions of every ablation are in Appendix F.
+The learning curves of every ablation are in Appendix F; their act distributions and per-agent curves are in `runs/evaluation/`.
 
 ### 6.7 Qualitative analysis: reading the simulated sessions
 
@@ -655,6 +657,77 @@ each failure motivated one design change of the final system.
 A fourth bug was found before any full run. In the first implementation the evaluator's outputs entered the dialogue
 state that drives the client, so replacing the W6 evaluator with an oracle changed what the client *felt*: its true
 change ratio fell from 0.70 to 0.38. Separating the world state from the perceived state (Section 4.2) fixed it.
+
+### 6.9 Generating the therapist's words (W2)
+
+**Why the arena uses retrieval.** In every experiment above, the therapist's act is realised as a *real* AnnoMI sentence.
+This was a deliberate choice, not a shortcut:
+- every sentence then carries an **expert label**, which is what makes the true change ratio, the evaluator's accuracy
+  and the reward-hacking gap measurable;
+- a generated sentence has no expert label, so the gap could no longer be computed;
+- with 133 sessions, a generator trained from scratch would produce unreliable clinical text, and the safety of
+  generated counselling text is itself a research question.
+
+The cost is visible in the demo: retrieved sentences carry names and topics from other sessions (Section 6.7). For the
+interactive chat we therefore added a **generator**. The DQN still chooses the act (*what to do*), and a transformer
+writes the sentence for that act (*what to say*).
+
+**Model and data.** We fine-tuned Qwen2.5-0.5B-Instruct, a small pretrained instruction-tuned transformer (0.5 billion
+parameters, Apache 2.0 licence), on the therapist turns of the **high-quality** training sessions only. Each example
+contains:
+- a system instruction with the topic and the act to perform;
+- the last four utterances of the real session;
+- the expert's sentence as the target, with the loss computed on the target only.
+
+Transcripts were cleaned before training: stutters ("and-and"), fillers ("uh", "um") and cut-off fragments were
+removed. This left 1,571 training and 341 validation examples. Pre-training is what makes this small corpus sufficient:
+the model already knows English and conversation, and fine-tuning only teaches it the style of MI. Training took
+2.7 minutes per epoch on the GPU. We kept the epoch with the lowest validation loss:
+
+| | Validation loss | Perplexity |
+|---|---|---|
+| zero-shot base model | 2.91 | 18.3 |
+| fine-tuned, epoch 1 (kept) | **2.48** | **12.0** |
+| fine-tuned, epoch 2 | 2.54 | 12.6 |
+
+The second epoch already overfits (training loss 1.73, validation loss rising), as expected with 1,571 examples. A first
+attempt on the uncleaned transcripts overfitted from the second epoch too, and copied stutters and cut-off sentences.
+
+**MI rules at generation time.** Sampled sentences are checked against two MITI rules: a reflection is a statement,
+not a question, and no directive language ("you should", "you need to"). A sentence that breaks a rule is resampled, up
+to three more times. This is a simple form of constrained decoding by reranking.
+
+**Table 8.** 341 therapist turns of high-quality validation sessions; same act and same context for every source. *Act
+fidelity* is the share of sentences that an act classifier (logistic regression on frozen RoBERTa vectors, trained on
+real training sentences) assigns to the requested act. Its value on the experts' own sentences (0.54) is the practical
+ceiling, because many acts are only distinguishable in context.
+
+| Source | Act fidelity | Directive language | Reflections asked as questions | Words | Distinct-2 |
+|---|---|---|---|---|---|
+| expert's real sentence | 0.54 | 0.6% | 29% | 20.4 | 0.68 |
+| retrieval (another session, same act) | 0.72 | 3.5% | 27% | 23.8 | 0.66 |
+| zero-shot base model | 0.21 | 0.3% | 19% | 18.1 | 0.67 |
+| fine-tuned | 0.37 | 3.8% | 55% | 15.1 | 0.55 |
+| **fine-tuned + MI rules** | **0.41** | **0%** | **12%** | 14.8 | 0.57 |
+
+Retrieval scores highest on act fidelity because its sentences come from the same distribution the classifier was
+trained on; it is not more coherent in context.
+
+**What the numbers and the samples say.**
+- **Fine-tuning doubles act fidelity** over the zero-shot model (0.21 → 0.37), and the MI rules raise it further to
+  0.41. They also remove directive language and most question-shaped reflections.
+- **The zero-shot model is fluent but not MI.** It answers like a cheerful assistant ("Absolutely!", "Great news!") and
+  often gives unsolicited suggestions. The fine-tuned model sounds like a spoken counsellor ("So you're keeping out of
+  trouble…"), but it is less varied (distinct-2 0.57 against 0.68) and sometimes misreads the client's feeling; for
+  example, it answered "I really want to cut down for my kids" with "it sounds like you feel pretty frustrated".
+- **Coherence is better than retrieval.** Generated sentences no longer bring names, children's check-ups or other
+  topics from unrelated sessions, which was the main complaint about the chat.
+
+**Where it is used.** The generator is used only in the demo's chat, where a person plays the client. The arena,
+training and every result in Sections 6–7 keep retrieval, for the reasons above. A full study of a generative arena
+would need an evaluator for generated text and a safety review of every generated sentence, which is future work
+(Section 9.2). In the demo, a generated sentence that is empty or matches the safety layer's risk phrases is replaced by
+a retrieved one.
 
 ## 7. Multi-Agent Analysis
 
@@ -1044,6 +1117,9 @@ compare what the agents believe with what is true. This made the main findings m
   effect on later talk, would make the simulator harder to exploit.
 - **Perception randomisation.** Training the therapist with several evaluators, including noisy and perfect ones, should
   remove its dependence on one evaluator's errors (Section 7.5).
+- **A generative arena.** The demo's generator (Section 6.9) could replace retrieval in the arena itself, if an
+  evaluator for generated text and a safety check of every generated sentence were added; the reward-hacking gap would
+  then have to be measured against human coders instead of the corpus labels.
 - **Human evaluation.** MI experts should rate sessions produced by the agent and by the baselines with MITI, and
   counselling students should try the demo as a practice tool. This is the only way to know whether the simulator's
   outcome means anything for people.
@@ -1122,6 +1198,9 @@ python -m src.evaluate game         # zero-sum game on the motivation gain
 python -m src.evaluate curves       # training curves of each agent (Figure 2b)
 PYTHONPATH=. python scripts/domain_validation.py   # act mix vs expert-rated sessions, fairness (Section 8.2-8.3)
 PYTHONPATH=. python scripts/example_sessions.py    # Appendix C transcripts
+python -m src.generator.train       # W2 generator for the demo chat (Section 6.9)
+python -m src.generator.evaluate    # Table 8
+python -m pytest -q                 # test suite
 ```
 
 **Environment.** Python 3.14 and PyTorch 2.14.1. The cache step ran on an AMD Radeon RX 9060 XT with ROCm 7.2; everything
@@ -1272,44 +1351,20 @@ All settings are in `src/environment/mi_session.py` (`SessionConfig`), `src/agen
 
 <div class="appendix" markdown="1">
 
-## Appendix F. Learning curves and strategies of the ablations
+## Appendix F. Learning curves of the ablations
 
-Same layout as Figures 2, 2b and 3: two seeds per ablation (one for v1).
+Same layout as Figure 2: two seeds per ablation (one for v1). The per-agent training curves (`agent_curves_*.png`) and act distributions (`strategy_evolution_*.png`) of every ablation are in `runs/evaluation/`.
 
 ![Figure F6. Without the w4 autoencoder: validation curves.](figures/learning_curves_arena_noae.png)
 
-![Figure F7. Without the w4 autoencoder: training curves of each agent.](figures/agent_curves_arena_noae.png)
+![Figure F7. Without the w5 realism reward: validation curves.](figures/learning_curves_arena_noreal.png)
 
-![Figure F8. Without the w4 autoencoder: act distribution and MITI indicators.](figures/strategy_evolution_arena_noae.png)
+![Figure F8. With linear networks: validation curves.](figures/learning_curves_arena_linear.png)
 
-![Figure F9. Without the w5 realism reward: validation curves.](figures/learning_curves_arena_noreal.png)
+![Figure F9. With a frozen evaluator: validation curves.](figures/learning_curves_arena_frozeneval.png)
 
-![Figure F10. Without the w5 realism reward: training curves of each agent.](figures/agent_curves_arena_noreal.png)
+![Figure F10. With one shared client network: validation curves.](figures/learning_curves_arena_shared.png)
 
-![Figure F11. Without the w5 realism reward: act distribution and MITI indicators.](figures/strategy_evolution_arena_noreal.png)
-
-![Figure F12. With linear networks: validation curves.](figures/learning_curves_arena_linear.png)
-
-![Figure F13. With linear networks: training curves of each agent.](figures/agent_curves_arena_linear.png)
-
-![Figure F14. With linear networks: act distribution and MITI indicators.](figures/strategy_evolution_arena_linear.png)
-
-![Figure F15. With a frozen evaluator: validation curves.](figures/learning_curves_arena_frozeneval.png)
-
-![Figure F16. With a frozen evaluator: training curves of each agent.](figures/agent_curves_arena_frozeneval.png)
-
-![Figure F17. With a frozen evaluator: act distribution and MITI indicators.](figures/strategy_evolution_arena_frozeneval.png)
-
-![Figure F18. With one shared client network: validation curves.](figures/learning_curves_arena_shared.png)
-
-![Figure F19. With one shared client network: training curves of each agent.](figures/agent_curves_arena_shared.png)
-
-![Figure F20. With one shared client network: act distribution and MITI indicators.](figures/strategy_evolution_arena_shared.png)
-
-![Figure F21. First full run (v1): validation curves.](figures/learning_curves_arena_v1shared.png)
-
-![Figure F22. First full run (v1): training curves of each agent.](figures/agent_curves_arena_v1shared.png)
-
-![Figure F23. First full run (v1): act distribution and MITI indicators.](figures/strategy_evolution_arena_v1shared.png)
+![Figure F11. First full run (v1): validation curves.](figures/learning_curves_arena_v1shared.png)
 
 </div>

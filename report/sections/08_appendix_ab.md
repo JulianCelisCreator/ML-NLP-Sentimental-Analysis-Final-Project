@@ -14,6 +14,9 @@ python -m src.evaluate game         # zero-sum game on the motivation gain
 python -m src.evaluate curves       # training curves of each agent (Figure 2b)
 PYTHONPATH=. python scripts/domain_validation.py   # act mix vs expert-rated sessions, fairness (Section 8.2-8.3)
 PYTHONPATH=. python scripts/example_sessions.py    # Appendix C transcripts
+python -m src.generator.train       # W2 generator for the demo chat (Section 6.9)
+python -m src.generator.evaluate    # Table 8
+python -m pytest -q                 # test suite
 ```
 
 **Environment.** Python 3.14 and PyTorch 2.14.1. The cache step ran on an AMD Radeon RX 9060 XT with ROCm 7.2; everything

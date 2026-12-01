@@ -123,44 +123,20 @@ All settings are in `src/environment/mi_session.py` (`SessionConfig`), `src/agen
 
 <div class="appendix" markdown="1">
 
-## Appendix F. Learning curves and strategies of the ablations
+## Appendix F. Learning curves of the ablations
 
-Same layout as Figures 2, 2b and 3: two seeds per ablation (one for v1).
+Same layout as Figure 2: two seeds per ablation (one for v1). The per-agent training curves (`agent_curves_*.png`) and act distributions (`strategy_evolution_*.png`) of every ablation are in `runs/evaluation/`.
 
 ![Figure F6. Without the w4 autoencoder: validation curves.](figures/learning_curves_arena_noae.png)
 
-![Figure F7. Without the w4 autoencoder: training curves of each agent.](figures/agent_curves_arena_noae.png)
+![Figure F7. Without the w5 realism reward: validation curves.](figures/learning_curves_arena_noreal.png)
 
-![Figure F8. Without the w4 autoencoder: act distribution and MITI indicators.](figures/strategy_evolution_arena_noae.png)
+![Figure F8. With linear networks: validation curves.](figures/learning_curves_arena_linear.png)
 
-![Figure F9. Without the w5 realism reward: validation curves.](figures/learning_curves_arena_noreal.png)
+![Figure F9. With a frozen evaluator: validation curves.](figures/learning_curves_arena_frozeneval.png)
 
-![Figure F10. Without the w5 realism reward: training curves of each agent.](figures/agent_curves_arena_noreal.png)
+![Figure F10. With one shared client network: validation curves.](figures/learning_curves_arena_shared.png)
 
-![Figure F11. Without the w5 realism reward: act distribution and MITI indicators.](figures/strategy_evolution_arena_noreal.png)
-
-![Figure F12. With linear networks: validation curves.](figures/learning_curves_arena_linear.png)
-
-![Figure F13. With linear networks: training curves of each agent.](figures/agent_curves_arena_linear.png)
-
-![Figure F14. With linear networks: act distribution and MITI indicators.](figures/strategy_evolution_arena_linear.png)
-
-![Figure F15. With a frozen evaluator: validation curves.](figures/learning_curves_arena_frozeneval.png)
-
-![Figure F16. With a frozen evaluator: training curves of each agent.](figures/agent_curves_arena_frozeneval.png)
-
-![Figure F17. With a frozen evaluator: act distribution and MITI indicators.](figures/strategy_evolution_arena_frozeneval.png)
-
-![Figure F18. With one shared client network: validation curves.](figures/learning_curves_arena_shared.png)
-
-![Figure F19. With one shared client network: training curves of each agent.](figures/agent_curves_arena_shared.png)
-
-![Figure F20. With one shared client network: act distribution and MITI indicators.](figures/strategy_evolution_arena_shared.png)
-
-![Figure F21. First full run (v1): validation curves.](figures/learning_curves_arena_v1shared.png)
-
-![Figure F22. First full run (v1): training curves of each agent.](figures/agent_curves_arena_v1shared.png)
-
-![Figure F23. First full run (v1): act distribution and MITI indicators.](figures/strategy_evolution_arena_v1shared.png)
+![Figure F11. First full run (v1): validation curves.](figures/learning_curves_arena_v1shared.png)
 
 </div>
