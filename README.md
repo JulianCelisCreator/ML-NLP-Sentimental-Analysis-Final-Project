@@ -72,6 +72,18 @@ works (`PYTHON=/path/to/python-with-torch`). Two external inputs are needed:
   (`JulianCelisCreator/ML-NLP-Sentimental-Analysis-W6`, tag `v1.0-medical-final`). By default it is read from
   `../sexto_taller/checkpoints/`; pass `--evaluator PATH` to `src.data.cache` otherwise.
 
+## Trained agents (skip training)
+
+Every trained agent and the phase 1 models are in the release
+[`v1.0-final`](https://github.com/JulianCelisCreator/ML-NLP-Sentimental-Analysis-Final-Project/releases/tag/v1.0-final).
+Unpack them in the repository root to evaluate or run the demo without retraining:
+
+```bash
+curl -LO https://github.com/JulianCelisCreator/ML-NLP-Sentimental-Analysis-Final-Project/releases/download/v1.0-final/mi_arena_checkpoints_v1.0-final.tar.gz
+tar xzf mi_arena_checkpoints_v1.0-final.tar.gz   # -> checkpoints/
+python -m src.demo.app                           # uses checkpoints/train/arena_s42/therapist_best.pt
+```
+
 ## Reproduce
 
 ```bash
@@ -98,7 +110,7 @@ src/pretrain.py      phase 1
 src/train.py         phases 2-5 (therapist vs scripted clients, co-training, arms race, population play)
 src/evaluate.py      learning curves, strategy evolution, dynamics, payoff matrices and Nash, ablations
 src/demo/app.py      Gradio demo: a human plays the client
-runs/                metrics and logs of every run; checkpoints/ holds the weights (release asset)
+runs/                metrics and logs of every run; checkpoints/ holds the weights (release asset, see above)
 ```
 
 ## Safety and scope
