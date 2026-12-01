@@ -16,7 +16,8 @@ The environment always knows the **expert label** of every sentence, while the a
 makes it possible to measure what the evaluator *perceives* against what is *true*, which is the reward-hacking gap.
 
 Design: [`docs/system_design.md`](docs/system_design.md) ([PDF](docs/system_design.pdf)). Final report: [`report/group4_final_project.pdf`](report/group4_final_project.pdf).
-Presentation and video plan: [`report/presentation_and_video_plan.md`](report/presentation_and_video_plan.md).
+Presentation and video plan: [`report/presentation_and_video_plan.md`](report/presentation_and_video_plan.md); narration script:
+[`report/video_script.md`](report/video_script.md); animations for the video: `report/video/` (`scripts/make_video_assets.py`).
 
 ## How each workshop is used
 
