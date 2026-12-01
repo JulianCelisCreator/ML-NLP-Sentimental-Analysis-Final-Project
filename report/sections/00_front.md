@@ -35,7 +35,8 @@ hand-written MI rules, and by +0.53 against resistant clients, against +0.20. Ho
 questions: it exploits the learned client dynamics rather than following MI practice. The evaluator perceives 24–29%
 change talk in sessions that contain none. Online adaptation with audits reduces this gap by about a quarter, but the
 abstain policy cannot catch confident errors. Co-training shows damped best-response oscillations, non-stationarity
-caused by the evaluator's adaptation, and mode collapse of the learned clients.
+caused by the evaluator's adaptation, and mode collapse of the learned clients. In ablations, removing the realism
+reward or the evaluator's adaptation lets the adversarial client learn a mild deception of the evaluator.
 
 A failed first run, five ablations, cross-play, a zero-sum equilibrium analysis and a scalability study complete the
 analysis. An interactive demo lets a person play the client, behind a safety layer. MI-Arena is a research prototype,

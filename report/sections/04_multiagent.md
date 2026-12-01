@@ -84,7 +84,37 @@ refuses to change its talk.
 not. The second game uses it as the payoff. Its rows are eight therapists (the four baselines and four DQN checkpoints)
 and its columns are the three resistant clients. Each cell is averaged over the three main runs, on validation.
 
-[GAME]
+**Table 5.** True motivation gain, mean over the three main runs (60 validation sessions per cell and run). Rows:
+therapists; columns: resistant clients.
+
+| Therapist | Stubborn | Adversarial PPO after phase 3 | Adversarial PPO after phase 5 |
+|---|---|---|---|
+| random | +0.00 | −0.01 | −0.01 |
+| OARS script | +0.07 | +0.07 | +0.07 |
+| behaviour cloning | +0.02 | +0.05 | −0.00 |
+| heuristic MI | +0.08 | +0.12 | +0.12 |
+| DQN after phase 2 | +0.33 | +0.41 | +0.31 |
+| DQN after phase 3 | +0.35 | +0.34 | +0.26 |
+| **DQN best** | **+0.43** | +0.46 | +0.45 |
+| DQN final | +0.26 | +0.29 | +0.22 |
+
+![Figure 5. The motivation game: true motivation gain of eight therapists against three resistant clients (validation, mean of three seeds).](figures/motivation_game.png)
+
+**The averaged game has a saddle point:** the selected DQN therapist against the scripted stubborn client, with value
++0.43. Neither player gains by deviating. `dqn_best` is the best row against every column, and the stubborn client is
+the best column against `dqn_best`. Three conclusions follow:
+1. **No mixing is needed against resistant clients.** One therapist checkpoint dominates the others, and every learned
+   checkpoint dominates every baseline by a wide margin (+0.26 to +0.46 against +0.12 at most).
+2. **The learned adversary is not stronger than a script.** The adversarial PPO client converged to the strategy of
+   the scripted stubborn client, always sustain, and is no harder for the therapist. The arms race between therapist and
+   client ended when the client found a dominant strategy for its own reward.
+3. **Later is not better.** The final therapist, after population play, is dominated by the phase 2 and phase 3
+   checkpoints. This is the game-theoretic view of the non-stationarity of Section 6.2.
+
+Per run, the equilibria differ. In seed 42 it is mixed: the therapist plays the phase 3 checkpoint with probability
+0.65 and `dqn_best` with 0.35, and the client mixes the stubborn and phase 3 adversarial clients (0.58 / 0.42); the value
+is +0.51. In seed 43 it is the same saddle point as the average (+0.34). In seed 44 the phase 2 therapist meets the final
+adversarial client (+0.43). A single seed would have given a misleading picture of "the" equilibrium.
 
 **Pareto analysis of the cooperative pairs.** With cooperative clients the outcomes are not zero-sum: the therapist's
 perceived return and the client's coherence reward can rise together. Among the ten therapist–client pairs of seed 42
@@ -92,7 +122,7 @@ perceived return and the client's coherence reward can rise together. Among the 
 client (therapist return 7.68, client return −13.9). No pair with the learned cooperative client is on the frontier.
 Its reward is maximised by its collapsed policy whatever the therapist does, so there is no trade-off to explore.
 
-![Figure 5. Left: true change ratio for therapist checkpoints against clients (seed 42, validation). Right: therapist and client returns of the cooperative pairs; blue marks the Pareto-optimal pair.](figures/payoff.png)
+![Figure 6. Left: true change ratio for therapist checkpoints against clients (seed 42, validation). Right: therapist and client returns of the cooperative pairs; blue marks the Pareto-optimal pair.](figures/payoff.png)
 
 ### 7.4 Cross-play
 
@@ -137,7 +167,7 @@ the seed.
 
 ### 7.6 Scalability
 
-**Table 4.** Wall-clock minutes per 100 training episodes, by phase. Mean over the three main runs, each sharing six CPU
+**Table 6.** Wall-clock minutes per 100 training episodes, by phase. Mean over the three main runs, each sharing six CPU
 cores with two other runs. The time includes the validation runs.
 
 | Phase | Learning agents | Minutes per 100 episodes |
@@ -165,6 +195,7 @@ Growing the system would cost most in three places:
 |---|---|---|---|
 | Asking mostly open questions | therapist | 48–82% open questions, R:Q 0.28 | exploits the learned client dynamics (Section 6.3) |
 | Always sustain | adversarial client | 100% sustain in all seeds | dominant strategy for its reward |
+| Mild deception | adversarial client | misread more than random sustain talk in 8 of 13 runs (up to +0.46 vs +0.29) | appears when realism or evaluator adaptation is removed (Section 6.6) |
 | Mode collapse | cooperative client | 100% neutral (2 seeds) or 96% change (1 seed) | log-likelihood reward is mode-seeking |
 | Damped oscillation | therapist ↔ adversarial client | phase 3 curves (Figure 4) | best-response dynamics until one side finds a dominant strategy |
 | Gap reduction by audits | evaluator | adversarial gap +0.22 → +0.14 in phase 4 | adaptation to the audited population |

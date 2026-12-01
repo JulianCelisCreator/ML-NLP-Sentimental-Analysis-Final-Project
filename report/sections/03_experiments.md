@@ -156,9 +156,10 @@ The two PPO clients were measured on the test pool against `dqn_best`, by the ex
 | 44 | 0.00 / 1.00 / 0.00 | 0.00 / 0.00 / 1.00 |
 
 **Both clients collapsed to a single talk type.**
-- The **adversarial** client says only sustain talk. Its reward pays for resisting, so this is the expected optimum. It
-  did *not* learn to deceive the evaluator: its sustain sentences are mislabelled as change talk *less* often than the
-  stubborn client's random sustain sentences (perceived ratio 0.24 against 0.29 on test).
+- The **adversarial** client says only sustain talk. Its reward pays for resisting, so this is the expected optimum. In
+  the three main runs it did *not* learn to deceive the evaluator: its sustain sentences are mislabelled as change talk
+  *less* often than the stubborn client's random sustain sentences (perceived ratio 0.24 against 0.29 on test). In
+  several ablations it did (Section 6.6).
 - The **cooperative** client's reward is `log p_coh(talk)`, the log-likelihood of its talk type under the coherent model.
   Maximising an expected log-likelihood is mode-seeking: the best policy always picks the most probable talk type. For
   most clients that is neutral talk, the majority class (64% of client utterances in AnnoMI). Seed 43 found the other
@@ -175,7 +176,52 @@ target talk type) rather than its log-likelihood. We report the collapse as a fa
 
 ### 6.6 Ablations
 
-[ABLATIONS]
+All ablated runs were evaluated like the main runs: on the test pool, with the frozen W6 evaluator, 100 sessions per
+cell. Each run uses its validation-selected therapist against two scripted clients and against its own two learned
+clients. The main configuration has three seeds; each ablation has two. Note that this evaluation uses a different
+evaluation seed from Table 2, so the main configuration's numbers differ slightly.
+
+**Table 4.** Ablations, mean over seeds. The motivation gain is the true one. The adversarial gap is how often the run's
+own adversarial client is misread (its true change ratio is always 0).
+
+| Variant | Turned off | m gain, coherent | m gain, stubborn | m gain, own coop. | m gain, own adv. | Own adversarial gap |
+|---|---|---|---|---|---|---|
+| **main** (3 seeds) | — | +0.59 | +0.54 | +0.55 | +0.54 | **+0.24** |
+| no autoencoder | W4: raw 89-d state instead of the 16-d latent | +0.56 | +0.49 | +0.55 | +0.51 | +0.41 |
+| no realism | W5: no `log D` in the client reward | +0.59 | +0.55 | +0.58 | +0.57 | +0.32 |
+| linear networks | W2/W3 depth: linear Q-function and policies | **+0.63** | **+0.68** | **+0.63** | **+0.70** | +0.42 |
+| frozen evaluator | evaluator never adapts (no phase 4) | +0.60 | +0.55 | +0.55 | +0.61 | +0.35 |
+| shared client | one PPO network for both personas | +0.58 | +0.48 | +0.44 | +0.45 | +0.28 |
+
+For reference, the scripted stubborn client, which picks sustain sentences at random, has a gap of +0.28 to +0.31 in
+every run.
+
+**Reading the ablations.** Two seeds are few, so we only read differences that are consistent across both seeds.
+
+1. **The W4 autoencoder helps a little.** Without it, the therapist is worse against both scripted clients in both seeds
+   (−0.03 against coherent clients, −0.05 against the stubborn one). The 16-d latent is a better input than the 89-d raw state,
+   even with the 25 summary entries added in both cases.
+2. **Depth did not help: the linear variant is the best therapist.** Its motivation gain is higher against every client,
+   in both seeds, and its true change ratio is the highest of all runs (0.92). The extra state entries make the action
+   values close to linear in the input, and a linear Q-function is easier to fit and more stable under the moving targets
+   of multi-agent training. This is an honest negative result for the deep network on this problem. The deep networks are
+   still needed for the parts that are not linear: the W2 encoder and dynamics model, the W4 autoencoder and the W5
+   discriminator.
+3. **The realism reward and the evaluator's adaptation limit deception.** The adversarial client's reward includes
+   fooling the evaluator. In the main runs, with the realism reward and an adapting evaluator, its sentences are misread
+   *less* often than the stubborn client's (+0.24 against +0.29). Without the realism reward the gap is +0.32, and with a
+   frozen evaluator it is +0.35 (up to +0.40 in one seed). There, the client learned to prefer the sustain sentences
+   the evaluator misreads: a mild, emergent deception. The no-autoencoder and linear variants also reach +0.41 to +0.42.
+   Across all 13 runs, the learned adversary is misread more often than the scripted one in 8 runs, and never in the
+   three main runs. The full system is the one where deception paid least.
+4. **The shared client reproduces the v1 failure.** Its cooperative persona says sustain talk, like the adversarial one
+   (its gap, +0.28, is that of a sustain-only client), and the motivation it reaches with its own clients is the lowest
+   of all variants (+0.44 and +0.45). This confirms, with two new seeds, the first fix of Section 6.8.
+5. **Freezing the evaluator does not change the therapist.** The selected therapist comes from phase 2 or 3, before the
+   evaluator learns, so the frozen-evaluator variant selects exactly the same therapist as the main run with the same
+   seed. Its effect is only on the clients (point 3).
+
+The learning curves and act distributions of every ablation are in Appendix F.
 
 ### 6.7 Qualitative analysis: reading the simulated sessions
 

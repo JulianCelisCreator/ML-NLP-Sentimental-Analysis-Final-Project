@@ -25,6 +25,10 @@ compare what the agents believe with what is true. This made the main findings m
 6. **The first full run failed in instructive ways.** A shared client network, an unanchored evaluator and an
    under-powered therapist produced a collapse of all three agents. Each fix (one agent per persona, an anchored and
    rehearsed evaluator, a richer therapist state) is supported by the second run and by the ablations.
+7. **The ablations separate what helped from what did not.** The W4 autoencoder helps the therapist a little. The W5
+   realism reward and the evaluator's adaptation keep the adversarial client from learning to deceive: without either,
+   it learned to prefer the sustain sentences the evaluator misreads. A deeper Q-network did not help; a linear one was
+   the best therapist, which is an honest negative result for depth on this problem.
 
 ### 9.2 Limitations and future work
 
