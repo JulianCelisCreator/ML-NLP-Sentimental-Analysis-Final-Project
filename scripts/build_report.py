@@ -55,7 +55,14 @@ def add_blank_lines_before_lists(text: str) -> str:
     return "\n".join(out)
 
 
+def assemble() -> None:
+    """Concatenate report/sections/*.md (in file-name order) into report/group4_final_project.md."""
+    parts = [p.read_text().strip() for p in sorted((ROOT / "report" / "sections").glob("*.md"))]
+    SRC.write_text("\n\n".join(parts) + "\n")
+
+
 def main() -> None:
+    assemble()
     text = add_blank_lines_before_lists(SRC.read_text())
     html = markdown.markdown(text, extensions=["tables", "md_in_html", "sane_lists"])
     # Turn the alt text of each figure into a visible caption below it.

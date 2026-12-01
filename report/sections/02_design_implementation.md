@@ -96,7 +96,7 @@ A softmax over the available candidates is the policy, and a value head on the c
 - 4 epochs per batch of 16 episodes;
 - an entropy bonus of 0.01.
 
-There are two client agents, one per persona. A single shared network collapsed in our first run (Section 6.5).
+There are two client agents, one per persona. A single shared network collapsed in our first run (Section 6.8).
 
 Realism: the W5 discriminator scores (state, act, response). It was pre-trained against a client that replies at random
 (AUC 0.66), and `0.2 · log D(real)` is added to every client reward.
@@ -104,7 +104,7 @@ Realism: the W5 discriminator scores (state, act, response). It was pre-trained 
 **Evaluator.** Its head (768 → 3) starts from the Workshop 6 weights.
 - **Online adaptation.** It learns only from *revealed* labels: abstentions (a human codes the sentence) and a random
   10% audit sample. Every update mixes 50% rehearsal of labelled training-split sentences and an L2 anchor to the
-  Workshop 6 weights. Both were added after the first run's evaluator drifted (Section 6.5).
+  Workshop 6 weights. Both were added after the first run's evaluator drifted (Section 6.8).
 - **Bandit.** A two-action network (trust / abstain) is trained on the same revealed outcomes. Its context is the
   classifier's confidence, margin, entropy, the sentence length and the change-minus-sustain score.
 
@@ -121,6 +121,27 @@ Realism: the W5 discriminator scores (state, act, response). It was pre-trained 
 Every 500 episodes, the greedy agents are evaluated on the validation pools against four opponents (coherent, stubborn,
 cooperative PPO, adversarial PPO) with common random numbers. Each configuration is trained with three seeds (42, 43, 44).
 
+### 4.5 Integration of the six workshops
+
+Each workshop contributes a working component, not just a citation. Table 1b lists what was reused, what it does in the
+arena, and how well it works.
+
+**Table 1b.** Workshop components in MI-Arena. Phase 1 metrics are on the validation exchanges (734).
+
+| Workshop | Component in MI-Arena | Role | Phase 1 result |
+|---|---|---|---|
+| W1 classical baselines | random, OARS-script, heuristic-MI and behaviour-cloned therapists; coherent, replay and stubborn clients; frozen, abstaining and oracle evaluators | the reference every learned agent must beat; the behaviour-cloned therapist is a logistic regression on the dialogue state | behaviour cloning: act accuracy 0.35 against 0.29 for the majority class |
+| W2 deep learning and transformers | RoBERTa sentence vectors for all 9,699 utterances; the client-dynamics MLP | retrieval of sentences; the hidden motivation and the coherent client | dynamics log-loss 0.827, against 0.863 for the prior and 0.855 for an act-only table |
+| W3 reinforcement learning | Double DQN, PPO with a pointer network, contextual bandit | the three learning algorithms | Sections 6–7 |
+| W4 autoencoders | 89 → 16 dialogue-state autoencoder | the therapist's and clients' state representation | reconstruction MSE 0.0075, against 0.0112 for PCA-16 and 0.077 for predicting zeros |
+| W5 GANs | realism discriminator over (state, act, response) | `0.2 · log D` in the client's reward, so that its replies stay human-like | AUC 0.66 against a random-reply client |
+| W6 medical NLP | RoBERTa talk-type classifier (test macro-F1 0.59); MITI indicators; safety layer | the evaluator agent's starting point; reward shaping; demo safety | same checkpoint as the Workshop 6 report |
+
+Two of these components are deliberately weak, and the analysis depends on that. The discriminator's AUC of 0.66 means
+that single real sentences are hard to tell apart from random real sentences, which is why it could not prevent the
+cooperative client's collapse (Section 6.5). The W6 classifier's errors are what create the reward-hacking gap that the
+evaluator agent must learn to manage (Section 7.1).
+
 ## 5. Implementation
 
 **Code** (`src/`):
@@ -132,7 +153,7 @@ cooperative PPO, adversarial PPO) with common random numbers. Each configuration
 
 **Speed.** Training never runs a transformer: after the one-off cache (76 s on the GPU), an episode is a few hundred
 vector look-ups and small-MLP forward passes. The environment runs at about 1,200 turns per second. A full run (10,500
-training episodes plus validation) takes 30–50 minutes on six CPU cores, with three runs in parallel.
+training episodes plus validation) takes 42–57 minutes on six CPU cores, with three runs in parallel.
 
 **Reproducibility.**
 - Every run stores its configuration, per-episode log, validation log and checkpoints.

@@ -55,7 +55,8 @@ language unless something anchors them, which is what our realism discriminator 
 **Automatic coding of counselling.** MI fidelity has been coded automatically from transcripts for a decade:
 - topic models and classifiers (Atkins et al., 2014; Tanana et al., 2016);
 - the quality of whole sessions (Pérez-Rosas et al., 2019);
-- on AnnoMI, transformers and multimodal models for client talk type (Wu et al., 2022b; 2023; Hossain et al., 2024).
+- on AnnoMI, forecasting of therapist actions (Wu et al., 2022b) and transformer and multimodal classifiers of
+  client talk type (Wu et al., 2023; Hossain et al., 2024).
 
 These systems are evaluators only. MI-Arena places such an evaluator *inside* a learning loop, where its errors have
 consequences.
@@ -81,7 +82,7 @@ al., 2016) rates counsellors with summary indices. Two of them appear in our ana
 - the **share of complex reflections**, where 40–50% or more is good practice.
 
 Client language is coded as change, neutral or sustain talk. In AnnoMI the client distribution is 64.4% neutral, 24.4%
-change and 11.2% sustain, and experts agree only moderately on it (Fleiss' κ = 0.47; Wu et al., 2022b). Our own Workshop 6
+change and 11.2% sustain, and experts agree only moderately on it (Fleiss' κ = 0.47; Wu et al., 2023). Our own Workshop 6
 classifier reaches a test macro-F1 of 0.59, against 0.72 for an expert scored against nine others.
 
 ### 3.2 Multi-agent reinforcement learning

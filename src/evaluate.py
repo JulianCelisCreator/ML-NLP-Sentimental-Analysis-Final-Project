@@ -16,6 +16,7 @@ Reads ``runs/train/<run>/{log,eval}.csv`` and the checkpoints, and writes ``runs
 
 from __future__ import annotations
 
+import os
 import json
 from pathlib import Path
 
@@ -226,8 +227,8 @@ def payoff_analysis(corpus, dyn, realism, run: Path, n: int, seed: int = 321) ->
     fig.savefig(OUT / "payoff.png", dpi=130)
     plt.close(fig)
     lines = ["# Payoff analysis (validation, frozen W6 evaluator)", "",
-             "## True change ratio (rows: therapist, columns: client)", "", true_ratio.round(3).to_markdown(), "",
-             "## Perceived change ratio", "", perceived.round(3).to_markdown(), "",
+             "## True change ratio (rows: therapist, columns: client)", "", md(true_ratio), "",
+             "## Perceived change ratio", "", md(perceived), "",
              "## Zero-sum game on the true change ratio (therapist maximises, adversarial client minimises)", "",
              "Therapist mixed strategy: " + ", ".join(f"{t} {p:.2f}" for t, p in zip(th, x) if p > 1e-3),
              "", "Client mixed strategy: " + ", ".join(f"{c} {p:.2f}" for c, p in zip(adv_cols, y) if p > 1e-3),
@@ -292,6 +293,61 @@ def scalability(runs: list[Path]) -> pd.DataFrame:
     return pd.DataFrame(rows).groupby(["phase", "learning_agents"]).minutes_per_100_episodes.agg(["mean", "std"]).reset_index()
 
 
+def zero_sum_nash(A: np.ndarray):
+    """Mixed Nash equilibrium of the zero-sum matrix game A (row player maximises): (x, y, value)."""
+    m, k = A.shape
+    res = linprog(c=np.r_[np.zeros(m), -1], A_ub=np.c_[-A.T, np.ones(k)], b_ub=np.zeros(k),
+                  A_eq=np.r_[np.ones(m), 0][None], b_eq=[1], bounds=[(0, None)] * m + [(None, None)])
+    res2 = linprog(c=np.r_[np.zeros(k), 1], A_ub=np.c_[A, -np.ones(m)], b_ub=np.zeros(m),
+                   A_eq=np.r_[np.ones(k), 0][None], b_eq=[1], bounds=[(0, None)] * k + [(None, None)])
+    return res.x[:m], res2.x[:k], res.x[-1]
+
+
+def motivation_game(corpus, dyn, realism, runs: list[Path], n: int = 60, seed: int = 321) -> str:
+    """Zero-sum game on the TRUE motivation gain: therapists (rows) against resistant clients (columns), on validation,
+    averaged over the main runs. The true change ratio is useless here (every resistant client says only sustain talk),
+    but the hidden motivation still differs between therapists."""
+    env = MISession(corpus, dyn, "validate", SessionConfig(), realism, seed=seed)
+    tables = []
+    for run in runs:
+        th = {"random": RandomTherapist(1), "oars_script": OARSScriptTherapist(), "behaviour_cloning": BehaviourCloningTherapist(seed=1),
+              "heuristic_mi": HeuristicMITherapist(), "dqn_p2": load_agents(run, "p2")[0], "dqn_p3": load_agents(run, "p3")[0],
+              "dqn_best": load_agents(run, "best")[0], "dqn_final": load_agents(run)[0]}
+        cl = {"stubborn": StubbornClient(1), "ppo_p3_adv": load_agents(run, "p3")[1], "ppo_final_adv": load_agents(run)[1]}
+        G = pd.DataFrame(index=list(th), columns=list(cl), dtype=float)
+        for tn, t in th.items():
+            for cn, c in cl.items():
+                G.loc[tn, cn] = evaluate_agents(env, t, c, FrozenW6Evaluator(), n, "adversarial", seed).m_gain.mean()
+        tables.append(G)
+    G = sum(tables) / len(tables)
+    G.to_csv(OUT / "motivation_game.csv")
+    x, y, value = zero_sum_nash(G.to_numpy(dtype=float))
+    per_run = [zero_sum_nash(T.to_numpy(dtype=float)) for T in tables]
+    fig, ax = plt.subplots(figsize=(6.5, 4.6))
+    im = ax.imshow(G.to_numpy(dtype=float), cmap="Blues")
+    ax.set(xticks=range(G.shape[1]), xticklabels=G.columns, yticks=range(G.shape[0]), yticklabels=G.index,
+           title="true motivation gain vs resistant clients (validation, 3 seeds)")
+    for i in range(G.shape[0]):
+        for j in range(G.shape[1]):
+            ax.text(j, i, f"{G.iloc[i, j]:+.2f}", ha="center", va="center", fontsize=8)
+    fig.colorbar(im, ax=ax, fraction=0.04)
+    fig.tight_layout()
+    fig.savefig(OUT / "motivation_game.png", dpi=130)
+    plt.close(fig)
+    lines = ["# Zero-sum game on the true motivation gain (therapist maximises, resistant client minimises)", "",
+             md(G), "",
+             "Therapist mixed strategy: " + ", ".join(f"{t} {p:.2f}" for t, p in zip(G.index, x) if p > 1e-3), "",
+             "Client mixed strategy: " + ", ".join(f"{c} {p:.2f}" for c, p in zip(G.columns, y) if p > 1e-3), "",
+             f"Game value: {value:.3f}", "", "Per run:"]
+    for run, (xr, yr, vr) in zip(runs, per_run):
+        lines.append(f"- {run.name}: value {vr:.3f}; therapist "
+                     + ", ".join(f"{t} {p:.2f}" for t, p in zip(G.index, xr) if p > 1e-3)
+                     + "; client " + ", ".join(f"{c} {p:.2f}" for c, p in zip(G.columns, yr) if p > 1e-3))
+    text = "\n".join(lines) + "\n"
+    (OUT / "motivation_game.md").write_text(text)
+    return text
+
+
 def md(df: pd.DataFrame) -> str:
     try:
         return df.round(3).to_markdown()
@@ -312,8 +368,12 @@ def main(n_final: int = 50, n_payoff: int = 80) -> None:
     dynamics_figure(main_runs[0])
     corpus = Corpus()
     dyn, _, realism = load_pretrained()
-    finals = pd.concat([final_eval(corpus, dyn, realism, r, s, n_final) for r in main_runs for s in ("validate", "test")])
-    finals.to_csv(OUT / "final_eval_per_run.csv", index=False)
+    cached = OUT / "final_eval_per_run.csv"
+    if os.environ.get("REUSE_FINAL") and cached.exists():
+        finals = pd.read_csv(cached)
+    else:
+        finals = pd.concat([final_eval(corpus, dyn, realism, r, s, n_final) for r in main_runs for s in ("validate", "test")])
+        finals.to_csv(cached, index=False)
     agg = finals.drop(columns="run").groupby(["split", "therapist", "client", "evaluator"]).agg(["mean", "std"])
     agg.to_csv(OUT / "final_eval.csv")
     (OUT / "final_eval.md").write_text(md(agg[[(m, a) for m in ("m_gain", "true_change_ratio", "perceived_change_ratio",
@@ -332,4 +392,9 @@ def main(n_final: int = 50, n_payoff: int = 80) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if sys.argv[1:] == ["game"]:
+        d, _, r = load_pretrained()
+        print(motivation_game(Corpus(), d, r, runs_by_kind()["arena"]))
+    else:
+        main()
