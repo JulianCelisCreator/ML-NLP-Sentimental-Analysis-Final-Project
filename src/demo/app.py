@@ -1,4 +1,6 @@
-"""LUMA interactive demo: a human plays the client; the trained therapist and evaluator agents respond.
+"""LUMA interactive demo, two tabs:
+- "Watch the agents": a simulated session between the trained (or scripted) agents, turn by turn (arena_view.py);
+- "Talk to the therapist": a human plays the client; the trained therapist and evaluator agents respond.
 
     poetry install --with demo
     .venv/bin/python -m src.demo.app            # opens http://127.0.0.1:7860 (local only, no external API)
@@ -120,6 +122,7 @@ class DemoEngine:
 
 
 ENGINE: DemoEngine | None = None
+ARENA = None   # arena_view.ArenaView, the "Watch the agents" tab
 
 
 def new_state(topic: str) -> dict:
@@ -186,28 +189,58 @@ def respond(message, history, s):
 
 
 def build() -> gr.Blocks:
+    from .arena_view import CLIENTS, EVALUATORS, SPLITS, THERAPISTS
     with gr.Blocks(title="LUMA demo") as demo:
         gr.Markdown(DISCLAIMER)
-        state = gr.State(None)
-        with gr.Row():
-            with gr.Column(scale=3):
-                topic = gr.Dropdown(ENGINE.topics, value="smoking cessation" if "smoking cessation" in ENGINE.topics else "any",
-                                    label="Session topic")
-                begin = gr.Button("Start a new session", variant="primary")
-                chat = gr.Chatbot(height=480, label="Session")
-                box = gr.Textbox(placeholder="Type your reply as the client and press Enter", label="You (client)")
-            with gr.Column(scale=2):
-                info = gr.Markdown("Press **Start a new session**.")
-                score = gr.LinePlot(x="turn", y="score", y_lim=[-1, 1], title="Your talk, turn by turn: change (+1) vs sustain (−1)",
-                                    height=300)
-        begin.click(start, [topic], [chat, state, info, score])
-        box.submit(respond, [box, chat, state], [chat, state, info, score, box])
+        with gr.Tab("Watch the agents"):
+            gr.Markdown("A simulated session between **agents only**, as in training and evaluation. Every sentence is a "
+                        "real AnnoMI utterance, so each client turn shows its **expert label** next to what the "
+                        "**evaluator** perceived.")
+            with gr.Row():
+                a_t = gr.Dropdown(THERAPISTS, value=THERAPISTS[0], label="Therapist")
+                a_c = gr.Dropdown(CLIENTS, value=CLIENTS[1], label="Client")
+                a_e = gr.Dropdown(EVALUATORS, value=EVALUATORS[0], label="Evaluator")
+            with gr.Row():
+                first_split = list(SPLITS)[0]
+                a_split = gr.Dropdown(list(SPLITS), value=first_split, label="Session pool")
+                a_topic = gr.Dropdown(ARENA.topics(first_split), value="random", label="Topic")
+                a_m0 = gr.Slider(0.05, 0.9, value=0.3, step=0.05, label="Client's starting motivation m0")
+                a_seed = gr.Number(value=7, precision=0, label="Random seed")
+                a_delay = gr.Slider(0, 2, value=0.8, step=0.1, label="Seconds between turns")
+            play = gr.Button("Play a session", variant="primary")
+            with gr.Row():
+                with gr.Column(scale=3):
+                    a_transcript = gr.Markdown()
+                with gr.Column(scale=2):
+                    a_summary = gr.Markdown()
+                    a_plot = gr.LinePlot(x="turn", y="value", color="series", y_lim=[0, 1], height=300,
+                                         title="Hidden motivation of the client (only the environment sees it)")
+            a_split.change(lambda sp: gr.update(choices=ARENA.topics(sp), value="random"), [a_split], [a_topic])
+            play.click(ARENA.play, [a_t, a_c, a_e, a_split, a_topic, a_m0, a_seed, a_delay],
+                       [a_transcript, a_summary, a_plot])
+        with gr.Tab("Talk to the therapist"):
+            state = gr.State(None)
+            with gr.Row():
+                with gr.Column(scale=3):
+                    topic = gr.Dropdown(ENGINE.topics, value="smoking cessation" if "smoking cessation" in ENGINE.topics else "any",
+                                        label="Session topic")
+                    begin = gr.Button("Start a new session", variant="primary")
+                    chat = gr.Chatbot(height=480, label="Session")
+                    box = gr.Textbox(placeholder="Type your reply as the client and press Enter", label="You (client)")
+                with gr.Column(scale=2):
+                    info = gr.Markdown("Press **Start a new session**.")
+                    score = gr.LinePlot(x="turn", y="score", y_lim=[-1, 1], title="Your talk, turn by turn: change (+1) vs sustain (−1)",
+                                        height=300)
+            begin.click(start, [topic], [chat, state, info, score])
+            box.submit(respond, [box, chat, state], [chat, state, info, score, box])
     return demo
 
 
 def main() -> None:
-    global ENGINE
+    global ENGINE, ARENA
+    from .arena_view import ArenaView
     ENGINE = DemoEngine()
+    ARENA = ArenaView(ENGINE.c)
     build().launch(server_name="127.0.0.1", share=False)
 
 

@@ -11,7 +11,7 @@ Slides: English deck https://claude.ai/artifact/6FGoDJFUJt4PdbEeZCS9QT, Spanish 
 | 0–3 | Hook and problem | X | Why counselling is multi-agent: counsellor, client and supervisor see different things. Change talk predicts outcome. | Title; "three parties, three views" |
 | 3–7 | From W1 to W6 | X | One sentiment model extended six ways; W6 talk-type classifier (macro-F1 0.59, human 0.72) becomes the evaluator. | Workshop timeline |
 | 7–12 | System design | J | Environment (real AnnoMI sentences, hidden motivation, world vs perceived state, ground truth); the three agents (DQN, 2 × PPO, bandit); how each workshop is used. | Architecture; agent table; workshop table |
-| 12–15 | **Live demo** | J | Gradio app: type as a client, watch labels, acts and the motivation chart; show the safety layer. | demo (then switch to browser) |
+| 12–15 | **Live demo** | J | Gradio app, tab "Watch the agents": DQN vs adversarial PPO client (expert label vs evaluator label, motivation, gap); then tab "Talk to the therapist": type as a client and show the safety layer. | demo (then switch to browser) |
 | 15–20 | Learning and strategies | A | Baselines; the failed v1 run; curves by phase; DQN +0.56 vs heuristic +0.46 (test); the open-question shortcut (R:Q 0.28) and why (confounding). | baselines, v1fail, curves, results, strategy |
 | 20–24 | Multi-agent dynamics | A | Client collapse; reward-hacking gap and the bandit's blind spot; saddle point (+0.43); robustness (oracle makes it worse), cross-play. | clients, gap, nash, robust |
 | 24–27 | Ablations | J | What each workshop contributes; linear Q is best (honest negative result); realism and audits limit deception. | ablations |

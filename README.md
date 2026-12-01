@@ -96,7 +96,7 @@ scripts/run_final_grid.sh           # 3 main seeds + 5 ablations x 2 seeds (phas
 python -m src.evaluate              # figures and tables -> runs/evaluation/
 python -m src.evaluate game         # zero-sum game on the true motivation gain
 scripts/build_report.py             # report/group4_final_project.pdf (needs: poetry install --with report)
-python -m src.demo.app              # interactive demo on http://127.0.0.1:7860 (local only)
+python -m src.demo.app              # demo on http://127.0.0.1:7860 (local only): "Watch the agents" + "Talk to the therapist"
 ```
 
 Every run is seeded; the validation/test pools use the Workshop 6 transcript split (`splits/`), and every configuration
@@ -111,7 +111,7 @@ src/agents/          networks (W2/W4/W5), W1 baselines, RL agents (DQN, PPO pair
 src/pretrain.py      phase 1
 src/train.py         phases 2-5 (therapist vs scripted clients, co-training, arms race, population play)
 src/evaluate.py      learning curves, strategy evolution, dynamics, payoff matrices and Nash, ablations
-src/demo/app.py      Gradio demo: a human plays the client
+src/demo/            Gradio demo: agents play a session ("Watch the agents") or a human plays the client
 runs/                metrics and logs of every run; checkpoints/ holds the weights (release asset, see above)
 ```
 
