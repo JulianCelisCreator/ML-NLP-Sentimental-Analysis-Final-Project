@@ -113,7 +113,7 @@ python -m src.evaluate game         # zero-sum game on the true motivation gain
 python -m src.generator.train       # W2 generator: fine-tune the last 10 layers of Qwen2.5-1.5B-Instruct on AnnoMI (GPU, ~5 min/epoch) -> checkpoints/generator/
 python -m src.generator.evaluate    # generator vs retrieval vs zero-shot -> runs/generator/
 scripts/build_report.py             # report/group4_final_project.pdf (needs: poetry install --with report)
-python -m src.demo.app              # demo on http://127.0.0.1:7860 (local only): "Watch the agents" + "Talk to the therapist"
+python -m src.demo.app              # session-review dashboard on http://127.0.0.1:7860 (local only)
 ```
 
 Tests: `python -m pytest -q` (16 tests: retrieval, splits, environment invariants, safety layer, generator prompts).
@@ -131,7 +131,7 @@ src/pretrain.py      phase 1
 src/train.py         phases 2-5 (therapist vs scripted clients, co-training, arms race, population play)
 src/evaluate.py      learning curves, strategy evolution, dynamics, payoff matrices and Nash, ablations
 src/generator/       W2 transformer that writes the therapist's sentence for the act the DQN chose (demo chat)
-src/demo/            Gradio demo: agents play a session ("Watch the agents") or a human plays the client
+src/demo/            Gradio session-review dashboard, transcript analysis, agent arena and practice sandbox
 tests/               pytest suite
 runs/                metrics and logs of every run; checkpoints/ holds the weights (release asset, see above)
 ```

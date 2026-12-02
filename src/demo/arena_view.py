@@ -8,6 +8,7 @@ learned strategies are visible live.
 
 from __future__ import annotations
 
+import html
 import time
 
 import numpy as np
@@ -50,7 +51,7 @@ class ArenaView:
         return t, c, e, kind
 
     def play(self, therapist, client, evaluator, split, topic, m0, seed, delay):
-        """Generator for Gradio: yields (transcript markdown, summary markdown, motivation dataframe) after every turn."""
+        """Yield a conversation transcript, summary and motivation plot after every turn."""
         seed = int(seed)
         env = self.envs[SPLITS[split]]
         env.rng = np.random.default_rng(seed)
@@ -58,8 +59,7 @@ class ArenaView:
         state = env.reset(topic=None if topic in (None, "random") else topic,
                           persona=Persona(kind=kind, m0=float(m0), tau=4.0))
         utt = self.corpus.utt
-        lines = ["| Turn | Therapist act | Therapist says | Client says | Expert label | Evaluator sees | m |",
-                 "|---|---|---|---|---|---|---|"]
+        exchanges = []
         points = [{"turn": 0, "value": env.m, "series": "hidden motivation m"}]
         done = False
         while not done:
@@ -71,12 +71,33 @@ class ArenaView:
             state = env.therapist_obs()
             h = env.history[-1]
             true, seen = TALK[h.true_talk], TALK[int(np.argmax(h.perceived))]
-            mark = "✅" if true == seen else "❌"
-            seen_txt = f"{seen} {mark}" + (" · asked a human" if h.abstained else "")
-            lines.append(f"| {h.turn + 1} | {ACTS[h.act].replace('_', ' ')} | {_short(utt.text[h.therapist_row])} | "
-                         f"{_short(utt.text[h.client_row])} | **{true}** | {seen_txt} | {h.m_after:.2f} |")
+            act_text = html.escape(ACTS[h.act].replace("_", " ").title())
+            therapist_text = html.escape(_short(utt.text[h.therapist_row]))
+            client_text = html.escape(_short(utt.text[h.client_row]))
+            topic_text = html.escape(env.topic)
+            match_class = "match" if true == seen else "mismatch"
+            review_tag = '<span class="arena-tag human-review">Human review</span>' if h.abstained else ""
+            exchanges.append(
+                f'<section class="arena-exchange" aria-label="Turn {h.turn + 1}">'
+                f'<article class="arena-turn therapist"><div class="arena-avatar">TH</div><div class="arena-copy">'
+                f'<div class="arena-meta">Therapist · Turn {h.turn + 1:02d} · {act_text}</div>'
+                f'<div class="arena-bubble">{therapist_text}</div></div></article>'
+                f'<article class="arena-turn client"><div class="arena-avatar">CL</div><div class="arena-copy">'
+                f'<div class="arena-meta">Client · Turn {h.turn + 1:02d}</div>'
+                f'<div class="arena-bubble">{client_text}</div>'
+                f'<div class="arena-labels"><span class="talk-badge talk-{true}">Expert: {true.title()}</span>'
+                f'<span class="arena-tag {match_class}">Evaluator: {seen.title()}'
+                f' · {"match" if true == seen else "review"}</span>{review_tag}'
+                f'<span class="arena-tag">Hidden m · {h.m_after:.2f}</span></div></div></article></section>'
+            )
             points.append({"turn": h.turn + 1, "value": h.m_after, "series": "hidden motivation m"})
-            yield (f"**Topic:** {env.topic} · **client persona:** {kind}\n\n" + "\n".join(lines),
+            transcript = (
+                f'<div class="arena-conversation"><div class="arena-session-meta">'
+                f'{topic_text} · {html.escape(kind.title())} client · '
+                f'{html.escape(therapist)} · {html.escape(evaluator)}</div>'
+                + "".join(exchanges) + "</div>"
+            )
+            yield (transcript,
                    _summary(env, final=done), pd.DataFrame(points))
             if not done and delay > 0:
                 time.sleep(float(delay))
