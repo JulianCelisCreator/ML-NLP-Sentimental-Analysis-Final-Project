@@ -32,7 +32,8 @@ ACT_INSTRUCTIONS = {
 
 def system_prompt(act: str, topic: str) -> str:
     return ("You are a counsellor using motivational interviewing: empathic, non-judgemental, evoking the client's own "
-            f"reasons for change. The session is about: {topic}. Reply with one or two sentences in spoken English. "
+            f"reasons for change. The session is about: {topic}. You are talking directly to the client, in the second "
+            "person; respond to what they just said. Reply with one or two short sentences in spoken English. "
             f"Your next move: {ACT_INSTRUCTIONS[act]}")
 
 
@@ -41,7 +42,10 @@ def messages(act: str, topic: str, history: list[tuple[str, str]]) -> list[dict]
     msgs = [{"role": "system", "content": system_prompt(act, topic)}]
     for who, text in history[-CONTEXT_TURNS:]:
         msgs.append({"role": "assistant" if who == "therapist" else "user", "content": text})
-    if len(msgs) == 1 or msgs[-1]["role"] != "user":
+    if len(msgs) == 1:
+        msgs.append({"role": "user", "content": "(The session is starting. Greet the client briefly and invite them "
+                                                "to talk about why they came.)"})
+    elif msgs[-1]["role"] != "user":
         msgs.append({"role": "user", "content": "(The client is waiting for you to speak.)"})
     return msgs
 
@@ -86,10 +90,16 @@ def training_examples(utt: pd.DataFrame, split: str, quality: str = "high") -> l
 DIRECTIVE = re.compile(r"\byou (need to|should|must|have to|'ve got to|got to)\b|\bi (want|need) you to\b", re.I)
 
 
+THIRD_PARTY = re.compile(r"\b(your|the|my|a) (client|patient|customer)s?\b|\bclients\b", re.I)
+
+
 def violates(act: str, text: str) -> bool:
-    """MI rules checked on a generated sentence: reflections are statements, and no directive language."""
-    if not text or len(text.split()) < 2:
-        return True
+    """Rules checked on a generated sentence: complete, addressed to the client, MI-consistent (reflections are
+    statements, no directive language)."""
+    if not text or len(text.split()) < 2 or not text.rstrip().endswith((".", "?", "!")):
+        return True    # empty or cut off by the token limit
+    if THIRD_PARTY.search(text):
+        return True    # talks about "your client" as if the user were a counsellor
     if act in ("simple_reflection", "complex_reflection") and text.rstrip().endswith("?"):
         return True
     return bool(DIRECTIVE.search(text))
@@ -101,6 +111,8 @@ def clean(text: str) -> str:
     text = re.sub(r"^(therapist|counsellor|counselor)\s*:\s*", "", text, flags=re.I)
     text = re.sub(r"^(hmm+|mm+|uh+|um+)[,.]?\s+", "", text, flags=re.I)     # leading fillers
     sents = re.split(r"(?<=[.?!])\s+", text)
+    if len(sents) > 1 and not sents[-1].endswith((".", "?", "!")):
+        sents = sents[:-1]                                                  # drop a sentence cut off mid-way
     text = " ".join(sents[:2]).strip()
     return text[:1].upper() + text[1:]
 
@@ -119,22 +131,24 @@ class TherapistGenerator:
         self.device = device
 
     @torch.no_grad()
-    def generate(self, act: str, topic: str, history: list[tuple[str, str]], max_new_tokens: int = 60,
+    def generate(self, act: str, topic: str, history: list[tuple[str, str]], max_new_tokens: int = 70,
                  temperature: float = 0.7, seed: int | None = None, tries: int = 4) -> str:
         """Sample up to `tries` candidates and return the first that respects the MI rules (see `violates`)."""
         if seed is not None:
             torch.manual_seed(seed)
         prompt = self.tok.apply_chat_template(messages(act, topic, history), tokenize=False, add_generation_prompt=True)
         ids = self.tok(prompt, return_tensors="pt").to(self.device)
-        text = ""
+        text, fallback = "", ""
         for _ in range(tries):
             out = self.model.generate(**ids, max_new_tokens=max_new_tokens, do_sample=temperature > 0,
                                       temperature=temperature, top_p=0.9, repetition_penalty=1.1,
                                       pad_token_id=self.tok.eos_token_id)
             text = clean(self.tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True))
             if not violates(act, text):
-                break
-        return text
+                return text
+            if text.rstrip().endswith((".", "?", "!")) and not THIRD_PARTY.search(text):
+                fallback = fallback or text    # complete and addressed to the client, only an MI rule broken
+        return fallback or text
 
     @torch.no_grad()
     def batch_generate(self, items: list[dict], max_new_tokens: int = 60, seed: int = 0, batch: int = 16) -> list[str]:

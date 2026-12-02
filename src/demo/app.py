@@ -33,6 +33,7 @@ from ..agents.rl_agents import DQNTherapist, StateEncoder
 from ..data.annomi import ACTS, ROOT, TALK_TYPES
 from ..data.cache import BASE, DEFAULT_EVALUATOR, TalkTypeClassifier, normalize
 from ..environment.corpus import N_ACTS, N_TALK, PCA_DIM, Corpus
+from ..generator.model import THIRD_PARTY
 
 TRAINED_RUN = ROOT / "checkpoints" / "train" / "arena_s42"
 MAX_TURNS = 20
@@ -153,11 +154,13 @@ def therapist_turn(s: dict, query_unit=None) -> str:
     """The DQN chooses the act; the transformer writes the sentence (or the environment retrieves a real one)."""
     e = ENGINE
     act = e.choose_act(s)
+    if not s["history"] and s.get("mode") == "generated":
+        act = ACTS.index("open_question")   # nothing to reflect yet: the session opens with an open question
     text, how = None, "retrieved from AnnoMI"
     if s.get("mode") == "generated" and e.generator is not None:
         topic = s["topic"] if s["topic"] != "any" else "a behaviour change the client is considering"
         text = e.generator.generate(ACTS[act], topic, s["history"])
-        if not text or CRISIS.search(text):   # empty or unsafe output: fall back to a real sentence
+        if not text or CRISIS.search(text) or THIRD_PARTY.search(text):   # unusable output: use a real sentence
             text = None
         else:
             how, s["last_t"] = f"generated ({e.generator.name})", e.sentence_pca(text)
