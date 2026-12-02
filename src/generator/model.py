@@ -11,8 +11,9 @@ import torch
 
 from ..data.annomi import ACTS, ROOT
 
-BASE_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
-FINETUNED = ROOT / "checkpoints" / "generator"
+BASE_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
+FINETUNED = ROOT / "checkpoints" / "generator"     # trained layers only (trainable.safetensors + meta.json)
+TRAIN_LAST_LAYERS = 10                              # of 28: the rest of the model stays as pre-trained
 CONTEXT_TURNS = 4       # previous utterances shown to the model
 MIN_TARGET_WORDS = 3    # skip backchannels such as "Mm-hmm." as training targets
 
@@ -117,16 +118,36 @@ def clean(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def load_model(path: Path | str | None = None, dtype=torch.bfloat16):
+    """(tokenizer, model, name). `path` is a fine-tuned directory: either a full model (config.json, as saved for
+    Qwen2.5-0.5B) or the trained layers only (meta.json + trainable.safetensors), applied on top of the base model.
+    Without a path, the fine-tuned checkpoint is used when present, otherwise the zero-shot base model."""
+    import json
+    from safetensors.torch import load_file
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    path = Path(path) if path is not None else (FINETUNED if (Path(FINETUNED) / "meta.json").exists() else None)
+    if path is not None and (path / "config.json").exists():
+        tok = AutoTokenizer.from_pretrained(path)
+        return tok, AutoModelForCausalLM.from_pretrained(path, dtype=dtype), f"fine-tuned on AnnoMI ({path.name})"
+    if path is not None and (path / "meta.json").exists():
+        meta = json.loads((path / "meta.json").read_text())
+        tok = AutoTokenizer.from_pretrained(meta["base_model"])
+        model = AutoModelForCausalLM.from_pretrained(meta["base_model"], dtype=dtype)
+        missing = model.load_state_dict({k: v.to(dtype) for k, v in load_file(path / "trainable.safetensors").items()},
+                                        strict=False)
+        assert not missing.unexpected_keys, missing.unexpected_keys
+        return tok, model, f"{meta['base_model'].split('/')[-1]} fine-tuned on AnnoMI"
+    base = str(path) if path is not None else BASE_MODEL
+    return AutoTokenizer.from_pretrained(base), AutoModelForCausalLM.from_pretrained(base, dtype=dtype), \
+        f"{base.split('/')[-1]} zero-shot"
+
+
 class TherapistGenerator:
     """Act-conditioned generator. Uses the fine-tuned checkpoint when present, otherwise the base model (zero-shot)."""
 
-    def __init__(self, path: Path | str | None = None, device: str = "cpu", threads: int = 4):
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+    def __init__(self, path: Path | str | None = None, device: str = "cpu", threads: int = 6):
         torch.set_num_threads(threads)
-        src = path or (FINETUNED if (Path(FINETUNED) / "config.json").exists() else BASE_MODEL)
-        self.name = "fine-tuned on AnnoMI" if str(src) == str(FINETUNED) else "zero-shot base model"
-        self.tok = AutoTokenizer.from_pretrained(src)
-        self.model = AutoModelForCausalLM.from_pretrained(src, dtype=torch.float32 if device == "cpu" else torch.bfloat16)
+        self.tok, self.model, self.name = load_model(path, torch.float32 if device == "cpu" else torch.bfloat16)
         self.model.to(device).eval()
         self.device = device
 

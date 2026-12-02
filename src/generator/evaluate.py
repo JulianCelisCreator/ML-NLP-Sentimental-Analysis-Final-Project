@@ -6,7 +6,7 @@ For every therapist turn of the high-quality validation sessions we compare four
 the same act and the same context:
     real       the expert counsellor's actual sentence (reference),
     retrieval  what the training environment does: a real sentence of that act from another session,
-    zero-shot  the base Qwen2.5-0.5B-Instruct with the act instruction,
+    zero-shot  the base model (Qwen2.5-1.5B-Instruct) with the act instruction,
     fine-tuned the same model after fine-tuning on the training sessions.
 
 Metrics:
@@ -77,10 +77,14 @@ def main() -> None:
     retrieval = [pool[a][rng.integers(len(pool[a]))] for a in acts]
 
     outputs = {"real (expert)": [e["target"] for e in ex], "retrieval": retrieval}
-    for name, src in (("zero-shot", BASE_MODEL), ("fine-tuned", FINETUNED)):
+    old = ROOT / "checkpoints" / "generator_qwen0.5b"
+    sources = [("zero-shot", BASE_MODEL, False), ("fine-tuned", FINETUNED, True)]
+    if old.exists():
+        sources.append(("0.5B fine-tuned", old, True))
+    for name, src, with_rules in sources:
         g = TherapistGenerator(src, device=device)
         outputs[name] = g.batch_generate(ex, seed=0)
-        if name == "fine-tuned":   # + MI-rule reranking: resample the sentences that break a rule (up to 3 more times)
+        if with_rules:   # + MI-rule reranking: resample the sentences that break a rule (up to 3 more times)
             fixed = list(outputs[name])
             for r in range(1, 4):
                 bad = [i for i, t in enumerate(fixed) if violates(ex[i]["act"], t)]
@@ -88,7 +92,7 @@ def main() -> None:
                     break
                 for i, t in zip(bad, g.batch_generate([ex[i] for i in bad], seed=r)):
                     fixed[i] = t
-            outputs["fine-tuned + MI rules"] = fixed
+            outputs[f"{name} + MI rules"] = fixed
         del g
         torch.cuda.empty_cache()
 

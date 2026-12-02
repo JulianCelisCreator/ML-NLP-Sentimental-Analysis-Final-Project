@@ -1,13 +1,17 @@
 {
  "seed": 42,
- "epochs": 2,
+ "epochs_completed": 1,
+ "note": "epoch 2 was interrupted by a session restart; epoch 1 is the selected checkpoint (the 0.5B run overfitted from epoch 2)",
  "lr": 2e-05,
- "batch": 4,
- "grad_accum": 4,
+ "batch": 2,
+ "grad_accum": 8,
  "max_len": 384,
  "warmup": 50,
  "weight_decay": 0.01,
- "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+ "train_last_layers": 10,
+ "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+ "trainable_params_M": 468,
+ "total_params_M": 1544,
  "train_examples": 1571,
  "val_examples": 341
 }

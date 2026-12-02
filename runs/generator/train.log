@@ -1,0 +1,11 @@
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.prefix, expected /home/juliancelis/Documents/Universidad/noveno_semestre/ML/segundo_taller/.venv, got /home/juliancelis/Documents/Universidad/noveno_semestre/ML/proyecto_final/../segundo_taller/.venv
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.exec_prefix, expected /home/juliancelis/Documents/Universidad/noveno_semestre/ML/segundo_taller/.venv, got /home/juliancelis/Documents/Universidad/noveno_semestre/ML/proyecto_final/../segundo_taller/.venv
+examples: train 1571, validation 341
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 18577.84it/s]
+trainable parameters: 468M of 1544M
+/home/juliancelis/Documents/Universidad/noveno_semestre/ML/segundo_taller/.venv/lib/python3.14/site-packages/transformers/integrations/sdpa_attention.py:170: UserWarning: Mem Efficient attention on Current AMD GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/native/transformers/hip/sdp_utils.cpp:498.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/juliancelis/Documents/Universidad/noveno_semestre/ML/segundo_taller/.venv/lib/python3.14/site-packages/transformers/integrations/sdpa_attention.py:170: UserWarning: Flash Efficient attention on Current AMD GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/native/transformers/hip/sdp_utils.cpp:438.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+zero-shot base model: val loss 2.885, perplexity 17.9
+epoch 1: train loss 2.483, val loss 2.358, perplexity 10.6 (4.5 min)

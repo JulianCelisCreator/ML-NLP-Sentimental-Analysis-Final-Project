@@ -322,7 +322,7 @@ arena, and how well it works.
 | Workshop | Component in LUMA | Role | Phase 1 result |
 |---|---|---|---|
 | W1 classical baselines | random, OARS-script, heuristic-MI and behaviour-cloned therapists; coherent, replay and stubborn clients; frozen, abstaining and oracle evaluators | the reference every learned agent must beat; the behaviour-cloned therapist is a logistic regression on the dialogue state | behaviour cloning: act accuracy 0.35 against 0.29 for the majority class |
-| W2 deep learning and transformers | RoBERTa sentence vectors for all 9,699 utterances; the client-dynamics MLP; a fine-tuned Qwen2.5-0.5B generator | retrieval of sentences; the hidden motivation and the coherent client; the therapist's words in the demo chat | dynamics log-loss 0.827, against 0.863 for the prior and 0.855 for an act-only table; generator perplexity 18.3 → 12.0 (Section 6.9) |
+| W2 deep learning and transformers | RoBERTa sentence vectors for all 9,699 utterances; the client-dynamics MLP; a fine-tuned Qwen2.5-1.5B generator | retrieval of sentences; the hidden motivation and the coherent client; the therapist's words in the demo chat | dynamics log-loss 0.827, against 0.863 for the prior and 0.855 for an act-only table; generator perplexity 17.9 → 10.6 (Section 6.9) |
 | W3 reinforcement learning | Double DQN, PPO with a pointer network, contextual bandit | the three learning algorithms | Sections 6–7 |
 | W4 autoencoders | 89 → 16 dialogue-state autoencoder | the therapist's and clients' state representation | reconstruction MSE 0.0075, against 0.0112 for PCA-16 and 0.077 for predicting zeros |
 | W5 GANs | realism discriminator over (state, act, response) | `0.2 · log D` in the client's reward, so that its replies stay human-like | AUC 0.66 against a random-reply client |
@@ -672,8 +672,7 @@ The cost is visible in the demo: retrieved sentences carry names and topics from
 interactive chat we therefore added a **generator**. The DQN still chooses the act (*what to do*), and a transformer
 writes the sentence for that act (*what to say*).
 
-**Model and data.** We fine-tuned Qwen2.5-0.5B-Instruct, a small pretrained instruction-tuned transformer (0.5 billion
-parameters, Apache 2.0 licence), on the therapist turns of the **high-quality** training sessions only. Each example
+**Data.** The generator is trained on the therapist turns of the **high-quality** training sessions only. Each example
 contains:
 - a system instruction with the topic and the act to perform;
 - the last four utterances of the real session;
@@ -681,21 +680,32 @@ contains:
 
 Transcripts were cleaned before training: stutters ("and-and"), fillers ("uh", "um") and cut-off fragments were
 removed. This left 1,571 training and 341 validation examples. Pre-training is what makes this small corpus sufficient:
-the model already knows English and conversation, and fine-tuning only teaches it the style of MI. Training took
-2.7 minutes per epoch on the GPU. We kept the epoch with the lowest validation loss:
+the models already know English and conversation, and fine-tuning only teaches them the style of MI.
 
-| | Validation loss | Perplexity |
-|---|---|---|
-| zero-shot base model | 2.91 | 18.3 |
-| fine-tuned, epoch 1 (kept) | **2.48** | **12.0** |
-| fine-tuned, epoch 2 | 2.54 | 12.6 |
+**Two models.** We first fully fine-tuned **Qwen2.5-0.5B-Instruct** (0.5 billion parameters). In use, its sentences
+were often incoherent: it addressed the user as if they were a counsellor ("your client"), invented people and drifted
+off the topic. We then fine-tuned **Qwen2.5-1.5B-Instruct**, three times larger. Full fine-tuning of 1.5 billion
+parameters with Adam does not fit in 16 GB of GPU memory, so only its **last 10 of 28 transformer layers** were trained
+(468 of 1,544 million parameters); the rest stays as pre-trained. Both are Apache-2.0 models that run locally.
 
-The second epoch already overfits (training loss 1.73, validation loss rising), as expected with 1,571 examples. A first
-attempt on the uncleaned transcripts overfitted from the second epoch too, and copied stutters and cut-off sentences.
+| Model | Validation loss | Perplexity | Training |
+|---|---|---|---|
+| 0.5B, zero-shot | 2.91 | 18.3 | — |
+| 0.5B, fine-tuned (epoch 1 of 2, kept) | 2.48 | 12.0 | 2.7 min per epoch, full fine-tuning |
+| 1.5B, zero-shot | 2.89 | 17.9 | — |
+| **1.5B, fine-tuned (epoch 1, kept)** | **2.36** | **10.6** | 4.5 min per epoch, last 10 layers |
 
-**MI rules at generation time.** Sampled sentences are checked against two MITI rules: a reflection is a statement,
-not a question, and no directive language ("you should", "you need to"). A sentence that breaks a rule is resampled, up
-to three more times. This is a simple form of constrained decoding by reranking.
+With the 0.5B model the second epoch already overfitted (validation loss 2.54 against 2.48). The second epoch of the
+1.5B run was interrupted; given the 0.5B result, the first-epoch checkpoint is the one we keep.
+
+**MI rules at generation time.** Sampled sentences are checked against four rules and resampled, up to three more
+times, if they break one:
+- the sentence must be complete;
+- it must be addressed to the client, not mention "your client" or "patient";
+- a reflection must be a statement, not a question;
+- no directive language ("you should", "you need to").
+
+This is a simple form of constrained decoding by reranking.
 
 **Table 8.** 341 therapist turns of high-quality validation sessions; same act and same context for every source. *Act
 fidelity* is the share of sentences that an act classifier (logistic regression on frozen RoBERTa vectors, trained on
@@ -706,28 +716,35 @@ ceiling, because many acts are only distinguishable in context.
 |---|---|---|---|---|---|
 | expert's real sentence | 0.54 | 0.6% | 29% | 20.4 | 0.68 |
 | retrieval (another session, same act) | 0.72 | 3.5% | 27% | 23.8 | 0.66 |
-| zero-shot base model | 0.21 | 0.3% | 19% | 18.1 | 0.67 |
-| fine-tuned | 0.37 | 3.8% | 55% | 15.1 | 0.55 |
-| **fine-tuned + MI rules** | **0.41** | **0%** | **12%** | 14.8 | 0.57 |
+| 0.5B zero-shot | 0.21 | 0.3% | 19% | 18.1 | 0.67 |
+| 0.5B fine-tuned + MI rules | **0.41** | 0% | 21% | 14.8 | 0.57 |
+| 1.5B zero-shot | 0.30 | 0.6% | 20% | 16.4 | 0.63 |
+| 1.5B fine-tuned | 0.33 | 1.5% | 52% | 14.6 | 0.58 |
+| **1.5B fine-tuned + MI rules** (used in the demo) | 0.35 | **0%** | **19%** | 14.1 | **0.59** |
 
 Retrieval scores highest on act fidelity because its sentences come from the same distribution the classifier was
 trained on; it is not more coherent in context.
 
 **What the numbers and the samples say.**
-- **Fine-tuning doubles act fidelity** over the zero-shot model (0.21 → 0.37), and the MI rules raise it further to
-  0.41. They also remove directive language and most question-shaped reflections.
-- **The zero-shot model is fluent but not MI.** It answers like a cheerful assistant ("Absolutely!", "Great news!") and
-  often gives unsolicited suggestions. The fine-tuned model sounds like a spoken counsellor ("So you're keeping out of
-  trouble…"), but it is less varied (distinct-2 0.57 against 0.68) and sometimes misreads the client's feeling; for
-  example, it answered "I really want to cut down for my kids" with "it sounds like you feel pretty frustrated".
-- **Coherence is better than retrieval.** Generated sentences no longer bring names, children's check-ups or other
-  topics from unrelated sessions, which was the main complaint about the chat.
+- **Fine-tuning and the MI rules help both models.** Fine-tuning raises act fidelity over the zero-shot model, and
+  the rules remove directive language and most question-shaped reflections.
+- **The metrics and the conversations disagree about which model is better.** The 0.5B model has the highest act
+  fidelity (0.41 against 0.35), but the 1.5B model has the lowest perplexity (10.6 against 12.0), more varied language
+  and is clearly more coherent in conversation. In the same five-turn test chat, the 0.5B model answered "I like smoke"
+  with a question about "those people" and "what customer?" with "your wife mentioned it earlier". The 1.5B model
+  answered "So you have some positive things that you enjoy about smoking" and "What do you mean by 'customer'?".
+  Training only a third of the 1.5B model's layers, for one epoch, limits how much of the act style it absorbs. We use
+  the 1.5B model in the demo because coherence is what a person talking to it notices first.
+- **The zero-shot models are fluent but not MI.** They answer like a cheerful assistant ("Absolutely!", "Great news!")
+  and often give unsolicited suggestions.
+- **Remaining failures.** Some replies are too short ("Oh, okay. Yeah."), and the sentence does not always match the act
+  the DQN chose. On the CPU, a 1.5B reply takes 4–12 seconds, against 1–6 seconds for the 0.5B model.
 
 **Where it is used.** The generator is used only in the demo's chat, where a person plays the client. The arena,
 training and every result in Sections 6–7 keep retrieval, for the reasons above. A full study of a generative arena
 would need an evaluator for generated text and a safety review of every generated sentence, which is future work
-(Section 9.2). In the demo, a generated sentence that is empty or matches the safety layer's risk phrases is replaced by
-a retrieved one.
+(Section 9.2). In the demo, a generated sentence that is empty, matches the safety layer's risk phrases or addresses a
+third party is replaced by a retrieved one.
 
 ## 7. Multi-Agent Analysis
 

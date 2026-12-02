@@ -1,0 +1,13 @@
+{
+ "seed": 42,
+ "epochs": 2,
+ "lr": 2e-05,
+ "batch": 4,
+ "grad_accum": 4,
+ "max_len": 384,
+ "warmup": 50,
+ "weight_decay": 0.01,
+ "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+ "train_examples": 1571,
+ "val_examples": 341
+}

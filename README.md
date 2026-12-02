@@ -84,11 +84,12 @@ Unpack them in the repository root to evaluate or run the demo without retrainin
 curl -LO https://github.com/JulianCelisCreator/ML-NLP-Sentimental-Analysis-Final-Project/releases/download/v1.0-final/mi_arena_checkpoints_v1.0-final.tar.gz
 tar xzf mi_arena_checkpoints_v1.0-final.tar.gz   # -> checkpoints/ (agents and phase 1 models, 9 MB)
 curl -LO https://github.com/JulianCelisCreator/ML-NLP-Sentimental-Analysis-Final-Project/releases/download/v1.0-final/luma_generator_v1.0-final.tar.gz
-tar xzf luma_generator_v1.0-final.tar.gz         # -> checkpoints/generator/ (fine-tuned Qwen2.5-0.5B, 785 MB)
+tar xzf luma_generator_v1.0-final.tar.gz         # -> checkpoints/generator/ (last 10 layers of Qwen2.5-1.5B fine-tuned on AnnoMI)
 python -m src.demo.app                           # uses checkpoints/train/arena_s42/therapist_best.pt
 ```
 
-Without the generator archive the demo chat still works: it falls back to the zero-shot base model (downloaded from
+The generator archive holds only the trained layers; the base model (Qwen2.5-1.5B-Instruct, about 3 GB) is downloaded
+from Hugging Face on first use. Without the archive the demo chat still works: it falls back to the zero-shot base model (downloaded from
 Hugging Face on first use) or, offline, to retrieved real sentences.
 
 ## Reproduce
@@ -100,7 +101,7 @@ python -m src.rollout               # W1 baseline grid -> runs/baselines/
 scripts/run_final_grid.sh           # 3 main seeds + 5 ablations x 2 seeds (phases 2-5) -> runs/train/, checkpoints/train/
 python -m src.evaluate              # figures and tables -> runs/evaluation/
 python -m src.evaluate game         # zero-sum game on the true motivation gain
-python -m src.generator.train       # W2 generator: fine-tune Qwen2.5-0.5B-Instruct on AnnoMI (GPU, ~4 min) -> checkpoints/generator/
+python -m src.generator.train       # W2 generator: fine-tune the last 10 layers of Qwen2.5-1.5B-Instruct on AnnoMI (GPU, ~5 min/epoch) -> checkpoints/generator/
 python -m src.generator.evaluate    # generator vs retrieval vs zero-shot -> runs/generator/
 scripts/build_report.py             # report/group4_final_project.pdf (needs: poetry install --with report)
 python -m src.demo.app              # demo on http://127.0.0.1:7860 (local only): "Watch the agents" + "Talk to the therapist"
