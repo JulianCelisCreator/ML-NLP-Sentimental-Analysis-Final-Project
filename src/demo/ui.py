@@ -72,7 +72,10 @@ h1, h2, h3, .luma-heading { font-family: Manrope, Inter, 'Nunito Sans', system-u
 .luma-hero h1 { margin: 7px 0 6px; font: 800 clamp(24px, 3vw, 34px) Manrope, sans-serif; letter-spacing: -.04em; }
 .luma-hero p { max-width: 620px; color: #41424B; margin: 0; font-size: 13px; line-height: 1.6; }
 .luma-hero img { width: 126px; height: 126px; object-fit: contain; flex: 0 0 auto; margin: -4px 12px -8px 20px; }
-.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 13px; margin: 18px 0; }
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 13px; margin: 18px 0; }
+.luma-card .metric-grid { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 9px; }
+.luma-card .metric-card { padding: 12px 13px; }
+.metric-label, .metric-value, .metric-note { overflow-wrap: anywhere; }
 .metric-card { min-height: 78px; background: #fff; border: 1px solid var(--luma-line); border-radius: 16px; padding: 15px 17px; box-shadow: 0 3px 14px rgba(69,70,94,.035); }
 .metric-label { color: #454650; font-size: 11px; font-weight: 700; }
 .metric-value { margin-top: 7px; color: var(--luma-ink); font: 800 23px Manrope, sans-serif; }
@@ -142,21 +145,54 @@ input, textarea, select { border-radius: 11px !important; }
 .arena-tag.match { background: #DDEEEA; color: #234F48; }
 .arena-tag.mismatch { background: #F3E4E1; color: #694640; }
 .arena-tag.human-review { background: #FFF2D6; color: #66480E; }
+/* ---------- responsive layout ---------- */
+/* Gradio wraps the app in padded containers; the LUMA layout sets its own margins (#luma-main, #luma-topbar). */
+.app, .main, .gradio-container .app, .gradio-container .main { padding: 0 !important; max-width: 100% !important; }
+#app-shell, #luma-topbar { width: 100% !important; max-width: 100% !important; margin: 0 !important; box-sizing: border-box; }
+#luma-topbar { border-radius: 0 !important; }
+img, svg, video, canvas { max-width: 100%; }
+.turn-bubble, .arena-bubble, .insight-box, .ig-text { overflow-wrap: anywhere; }
+.gradio-container .prose table { display: block; max-width: 100%; overflow-x: auto; }
 @media (max-width: 1050px) {
   .session-grid { grid-template-columns: 1fr; }
-  .metric-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  #topbar-inner { flex-wrap: wrap; gap: 10px; }
 }
 @media (max-width: 700px) {
-  #topbar-inner { align-items: flex-start; flex-direction: column; gap: 8px; }
-  #luma-topbar { padding: 9px 12px; }
-  #topnav .wrap { justify-content: flex-start; gap: 2px !important; }
-  #topnav label { padding: 7px 8px !important; font-size: 10px; }
+  /* top bar: brand on one line, navigation as a single horizontally scrollable strip */
+  #topbar-inner { align-items: stretch; flex-direction: column; gap: 8px; }
+  #luma-topbar { padding: 8px 12px; }
+  .brand-lockup img { width: 38px; height: 38px; }
+  .brand-name { font-size: 18px; }
   .brand-slogan { display: none; }
-  #luma-main { padding: 18px 12px 30px; }
-  .luma-hero { min-height: 126px; padding: 17px; }
-  .luma-hero img { width: 80px; height: 80px; margin-right: 0; }
-  .metric-grid { gap: 8px; }
-  .metric-card { padding: 11px; }
+  #topnav .wrap { flex-wrap: nowrap !important; justify-content: flex-start; gap: 2px !important; overflow-x: auto;
+                  scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  #topnav .wrap::-webkit-scrollbar { display: none; }
+  #topnav label { flex: 0 0 auto; white-space: nowrap; padding: 7px 9px !important; font-size: 11px; }
+  /* page */
+  #luma-main { padding: 14px 10px 28px; }
+  .page-header { flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .luma-hero { min-height: 0; padding: 16px; border-radius: 16px; }
+  .luma-hero img { display: none; }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+  .metric-card, .luma-card .metric-card { min-height: 0; padding: 10px 11px; border-radius: 12px; }
+  .metric-value { font-size: 19px; }
+  .luma-card { padding: 12px !important; border-radius: 14px !important; }
+  .toolbar { padding: 8px; border-radius: 12px; }
+  /* every row of controls stacks into one column */
+  .gradio-container .row:not(#topbar-inner) { flex-direction: column !important; gap: 8px !important; }
+  .gradio-container .row:not(#topbar-inner) > * { min-width: 0 !important; width: 100% !important; flex: 1 1 auto !important; }
+  .luma-row, .luma-row .form { flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch !important; }
+  .luma-row > *, .luma-row .form > * { min-width: 0 !important; width: 100% !important; max-width: 100% !important;
+                                       flex: 1 1 auto !important; }
+  .gradio-container button.primary, .gradio-container button.secondary { width: 100%; min-height: 44px; }
+  /* conversations */
+  #transcript-panel, #transcript-panel > .html-container { max-height: 70vh; }
+  .arena-conversation { max-height: 70vh; }
+  .turn-body, .arena-copy { max-width: calc(100% - 40px); min-width: 0; }
+  .turn-bubble, .arena-bubble { font-size: 13px; }
+}
+@media (max-width: 380px) {
+  .metric-grid { grid-template-columns: 1fr; }
 }
 """
 
@@ -599,7 +635,7 @@ def build_ui(engine, arena, start_session, respond_to_client) -> gr.Blocks:
                         with gr.Column(scale=2, elem_classes=["luma-card"]):
                             gr.HTML('<h2 class="section-title">Recorded conversation</h2>'
                                     '<p class="section-subtitle">A real AnnoMI transcript, not a chatbot conversation.</p>')
-                            with gr.Row(elem_classes=["toolbar"]):
+                            with gr.Row(elem_classes=["toolbar", "luma-row"]):
                                 split_filter = gr.Dropdown(
                                     choices=list(SPLITS.keys()), value=list(SPLITS.keys())[0],
                                     label="Session pool", scale=1,
@@ -607,7 +643,7 @@ def build_ui(engine, arena, start_session, respond_to_client) -> gr.Blocks:
                                 session_selector = gr.Dropdown(
                                     choices=test_options, value=default_session, label="Recorded session", scale=2,
                                 )
-                            with gr.Row():
+                            with gr.Row(elem_classes=["luma-row"]):
                                 transcript_search = gr.Textbox(
                                     placeholder="Search words in this transcript", label="Search", scale=2,
                                 )
@@ -630,7 +666,7 @@ def build_ui(engine, arena, start_session, respond_to_client) -> gr.Blocks:
                                 choices=initial_turn_options, value=default_turn, label="Inspect a client intervention",
                             )
                             detail_html = gr.HTML(initial_detail)
-                            with gr.Row():
+                            with gr.Row(elem_classes=["luma-row"]):
                                 correction_label = gr.Dropdown(
                                     choices=[(LABEL_NAMES[label], label) for label in ("change", "neutral", "sustain")],
                                     value="change", label="Manual review",
@@ -677,7 +713,7 @@ def build_ui(engine, arena, start_session, respond_to_client) -> gr.Blocks:
                                 label="Intervention-level results", interactive=False, show_search="search",
                                 max_height=470,
                             )
-                            with gr.Row():
+                            with gr.Row(elem_classes=["luma-row"]):
                                 analysis_turn = gr.Dropdown(choices=[], label="Client turn to review", scale=2)
                                 analysis_label = gr.Dropdown(
                                     choices=[(LABEL_NAMES[label], label) for label in ("change", "neutral", "sustain")],
@@ -730,11 +766,11 @@ def build_ui(engine, arena, start_session, respond_to_client) -> gr.Blocks:
                     gr.HTML('<div class="page-header"><div><span class="eyebrow">SIMULATED MULTI-AGENT SESSION</span>'
                             '<h1>Agent arena</h1><p>Watch trained or scripted agents play a simulated session.</p></div>'
                             '<span class="pill">Research simulation</span></div>')
-                    with gr.Row(elem_classes=["toolbar"]):
+                    with gr.Row(elem_classes=["toolbar", "luma-row"]):
                         a_t = gr.Dropdown(THERAPISTS, value=THERAPISTS[0], label="Therapist")
                         a_c = gr.Dropdown(CLIENTS, value=CLIENTS[1], label="Client")
                         a_e = gr.Dropdown(EVALUATORS, value=EVALUATORS[0], label="Evaluator")
-                    with gr.Row(elem_classes=["toolbar"]):
+                    with gr.Row(elem_classes=["toolbar", "luma-row"]):
                         first_split = list(SPLITS)[0]
                         a_split = gr.Dropdown(list(SPLITS), value=first_split, label="Session pool")
                         a_topic = gr.Dropdown(arena.topics(first_split), value="random", label="Topic")
