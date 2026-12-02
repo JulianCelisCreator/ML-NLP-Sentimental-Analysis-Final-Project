@@ -70,9 +70,18 @@ Training uses PyTorch. The results were produced on an AMD Radeon RX 9060 XT (RO
 works (`PYTHON=/path/to/python-with-torch`). Two external inputs are needed:
 
 - **AnnoMI**, downloaded automatically from https://github.com/uccollab/AnnoMI (research use; cite Wu et al. 2022, 2023).
-- **The Workshop 6 evaluator checkpoint** `final_rbase_full_ctx0_s43.pt`, a release asset of the W6 repository
-  (`JulianCelisCreator/ML-NLP-Sentimental-Analysis-W6`, tag `v1.0-medical-final`). By default it is read from
-  `../sexto_taller/checkpoints/`; pass `--evaluator PATH` to `src.data.cache` otherwise.
+- **The Workshop 6 evaluator checkpoint** `final_rbase_full_ctx0_s43.pt` (RoBERTa talk-type classifier, 498 MB),
+  attached to this repository's release `v1.0-final`. Put it in `checkpoints/w6/`:
+
+  ```bash
+  mkdir -p checkpoints/w6
+  curl -L -o checkpoints/w6/final_rbase_full_ctx0_s43.pt \
+    https://github.com/JulianCelisCreator/ML-NLP-Sentimental-Analysis-Final-Project/releases/download/v1.0-final/final_rbase_full_ctx0_s43.pt
+  ```
+
+  It is looked for in `checkpoints/w6/`, then in `../sexto_taller/checkpoints/` (next to the Workshop 6 repository);
+  the environment variable `LUMA_W6_CHECKPOINT=/path/to/file.pt` overrides both. Both `python -m src.data.cache`
+  (which builds `data/cache/`, needed by everything else) and the demo use it.
 
 ## Trained agents (skip training)
 

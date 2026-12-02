@@ -19,6 +19,7 @@ default it is read from ``../sexto_taller/checkpoints/final_rbase_full_ctx0_s43.
 
 from __future__ import annotations
 
+import os
 import argparse
 import re
 import unicodedata
@@ -33,7 +34,11 @@ from transformers.utils import logging as hf_logging
 from .annomi import ROOT, load_utterances
 
 CACHE_DIR = ROOT / "data" / "cache"
-DEFAULT_EVALUATOR = ROOT.parent / "sexto_taller" / "checkpoints" / "final_rbase_full_ctx0_s43.pt"
+W6_CHECKPOINT = "final_rbase_full_ctx0_s43.pt"
+_EVALUATOR_PLACES = [ROOT / "checkpoints" / "w6" / W6_CHECKPOINT,                       # inside this repository
+                     ROOT.parent / "sexto_taller" / "checkpoints" / W6_CHECKPOINT]      # next to the Workshop 6 repo
+DEFAULT_EVALUATOR = Path(os.environ["LUMA_W6_CHECKPOINT"]) if os.environ.get("LUMA_W6_CHECKPOINT") else \
+    next((p for p in _EVALUATOR_PLACES if p.exists()), _EVALUATOR_PLACES[0])
 BASE = "roberta-base"
 _PUNCT = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "—": " -- ", "–": " -- "})
 hf_logging.set_verbosity_error()
