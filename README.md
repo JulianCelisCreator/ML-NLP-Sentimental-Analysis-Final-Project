@@ -82,9 +82,14 @@ Unpack them in the repository root to evaluate or run the demo without retrainin
 
 ```bash
 curl -LO https://github.com/JulianCelisCreator/ML-NLP-Sentimental-Analysis-Final-Project/releases/download/v1.0-final/mi_arena_checkpoints_v1.0-final.tar.gz
-tar xzf mi_arena_checkpoints_v1.0-final.tar.gz   # -> checkpoints/
+tar xzf mi_arena_checkpoints_v1.0-final.tar.gz   # -> checkpoints/ (agents and phase 1 models, 9 MB)
+curl -LO https://github.com/JulianCelisCreator/ML-NLP-Sentimental-Analysis-Final-Project/releases/download/v1.0-final/luma_generator_v1.0-final.tar.gz
+tar xzf luma_generator_v1.0-final.tar.gz         # -> checkpoints/generator/ (fine-tuned Qwen2.5-0.5B, 785 MB)
 python -m src.demo.app                           # uses checkpoints/train/arena_s42/therapist_best.pt
 ```
+
+Without the generator archive the demo chat still works: it falls back to the zero-shot base model (downloaded from
+Hugging Face on first use) or, offline, to retrieved real sentences.
 
 ## Reproduce
 
